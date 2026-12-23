@@ -6,7 +6,7 @@ const v = new THREE.Vector3(), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // светящаяся точка нужного оттенка, готовая картинка
 const GLOW = Array.from({ length: 8 }, (_, i) => {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), k = i / 7, rgb = [70 - 30 * k, 145 + 85 * k, 255].map(Math.round);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), k = i / 7, rgb = [255, 236 - 122 * k, 214 - 164 * k].map(Math.round);
   c.width = c.height = 48;
   const r = g.createRadialGradient(24, 24, 0, 24, 24, 24);
   [[0, '255,255,255', 1], [0.16, rgb.map((x) => Math.round(x * 0.6 + 102)), 1], [0.3, rgb, 0.95], [0.38, rgb, 0.24], [1, rgb, 0]].forEach(([at, color, a]) => r.addColorStop(at, `rgba(${color},${a})`));
@@ -82,10 +82,10 @@ export function createAir(root, still) {
     const sweep = still ? -99 : (time * 16) % (f.cols + 60); // блик пробегает по цифрам
     f.dots.forEach(([x, y, lit, r]) => {
       const a = clamp((age - r * 0.8 - x * 0.012) / 0.55, 0, 1), ease = 1 - (1 - a) ** 3, px = (x + 0.5) * s, py = (y + 0.5) * s;
-      if (!lit) { g.globalAlpha = 0.16 * ease; g.fillStyle = '#4aa8ff'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); return; }
+      if (!lit) { g.globalAlpha = 0.16 * ease; g.fillStyle = '#ffb48a'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); return; }
       const shine = Math.exp(-((x + y * 0.5 - sweep) ** 2) / 9), size = s * (2.35 + shine * 0.9), far = (1 - ease) * PAD;
       g.globalAlpha = ease * (still ? 1 : 0.86 + 0.14 * Math.sin(time * 3 + r * 40));
-      g.drawImage(GLOW[Math.min(7, Math.floor((x / f.cols * 0.7 + y / ROWS * 0.3) * 8))], px - size / 2 + Math.cos(r * 99) * far, py - size / 2 + Math.sin(r * 99) * far, size, size);
+      g.drawImage(GLOW[Math.min(7, Math.floor(y / ROWS * 8))], px - size / 2 + Math.cos(r * 99) * far, py - size / 2 + Math.sin(r * 99) * far, size, size);
     });
   }
   return { show, update };
