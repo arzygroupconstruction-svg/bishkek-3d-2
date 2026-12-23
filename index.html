@@ -6,11 +6,12 @@
   <title>Проекты ARZY Group</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Oxanium:wght@600&family=Unbounded:wght@300;400&display=swap">
-  <link rel="stylesheet" href="style.css?v=31535f76">
+  <link rel="stylesheet" href="style.css?v=4e1d59c1">
 </head>
 <body>
   <canvas id="scene" aria-label="Объёмная модель Бишкека с проектами ARZY Group"></canvas>
   <div id="tags"></div>
+  <dl id="facts"></dl>
   <header>
     <button id="logo-home" aria-label="Показать весь город">
       <!-- этот же контур рисуют вывески на домах (model-kit.js) -->
@@ -22,8 +23,6 @@
     <p id="count"></p>
     <h2 id="name"></h2>
     <p id="address"></p>
-    <h3>О здании</h3>
-    <dl id="facts"></dl>
     <div class="moves">
       <button id="prev" aria-label="Предыдущий объект"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
       <button id="next" aria-label="Следующий объект"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
@@ -38,10 +37,11 @@
   <nav id="index" aria-label="Объекты"></nav>
   <p id="credit">© OpenStreetMap, OpenFreeMap, рельеф AWS</p>
   <p id="load">Собираем город…</p>
-  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/", "./city.js": "./city.js?v=31535f76", "./holo.js": "./holo.js?v=31535f76", "./model-alaarcha.js": "./model-alaarcha.js?v=31535f76", "./model-california.js": "./model-california.js?v=31535f76", "./model-chicago.js": "./model-chicago.js?v=31535f76", "./model-downtown.js": "./model-downtown.js?v=31535f76", "./model-grey.js": "./model-grey.js?v=31535f76", "./model-kit.js": "./model-kit.js?v=31535f76", "./model-medina.js": "./model-medina.js?v=31535f76", "./model-metropole.js": "./model-metropole.js?v=31535f76", "./model-mono.js": "./model-mono.js?v=31535f76", "./model-munchen.js": "./model-munchen.js?v=31535f76", "./model-neon.js": "./model-neon.js?v=31535f76", "./model-onis.js": "./model-onis.js?v=31535f76", "./model-optimum.js": "./model-optimum.js?v=31535f76", "./model-redtown.js": "./model-redtown.js?v=31535f76", "./silhouettes.js": "./silhouettes.js?v=31535f76"}}</script>
-  <script src="objects.js?v=31535f76"></script>
-  <script src="plan-roads.js?v=31535f76"></script>
-  <script src="plan-quarter.js?v=31535f76"></script>
-  <script type="module" src="scene.js?v=31535f76"></script>
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/", "./air.js": "./air.js?v=4e1d59c1", "./city.js": "./city.js?v=4e1d59c1", "./holo.js": "./holo.js?v=4e1d59c1", "./model-alaarcha.js": "./model-alaarcha.js?v=4e1d59c1", "./model-california.js": "./model-california.js?v=4e1d59c1", "./model-chicago.js": "./model-chicago.js?v=4e1d59c1", "./model-downtown.js": "./model-downtown.js?v=4e1d59c1", "./model-grey.js": "./model-grey.js?v=4e1d59c1", "./model-kit.js": "./model-kit.js?v=4e1d59c1", "./model-medina.js": "./model-medina.js?v=4e1d59c1", "./model-metropole.js": "./model-metropole.js?v=4e1d59c1", "./model-mono.js": "./model-mono.js?v=4e1d59c1", "./model-munchen.js": "./model-munchen.js?v=4e1d59c1", "./model-neon.js": "./model-neon.js?v=4e1d59c1", "./model-onis.js": "./model-onis.js?v=4e1d59c1", "./model-optimum.js": "./model-optimum.js?v=4e1d59c1", "./model-redtown.js": "./model-redtown.js?v=4e1d59c1", "./silhouettes.js": "./silhouettes.js?v=4e1d59c1"}}</script>
+  <script src="objects.js?v=4e1d59c1"></script>
+  <script src="names.js?v=4e1d59c1"></script>
+  <script src="plan-roads.js?v=4e1d59c1"></script>
+  <script src="plan-quarter.js?v=4e1d59c1"></script>
+  <script type="module" src="scene.js?v=4e1d59c1"></script>
 </body>
 </html>

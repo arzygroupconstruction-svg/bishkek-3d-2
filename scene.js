@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCity, U } from './city.js';
 import { hologram, time } from './holo.js';
+import { createAir } from './air.js';
 import { geometry as barcelona, ORIGIN as barcelonaAt } from './silhouettes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -161,6 +162,8 @@ const items = OBJECTS.map((o, i) => {
 });
 
 // ---------- выбор объекта ----------
+await document.fonts.load('600 20px Oxanium', '0').catch(() => {}); // цифры из точек снимаются с этого шрифта
+const air = createAir($('facts'), still);
 let current = null, focusTo = 0, focusAt = null;
 function view(item) {
   const size = Math.max(item.height * 1.15, item.radius * 1.25);
@@ -175,7 +178,8 @@ function open(i) {
   const way = Math.hypot(item.x - controls.target.x, item.z - controls.target.z);
   fly(view(item), clamp(2.4 + way / 4500, 2.6, 4.6));
   handle(true); document.body.classList.add('open');
-  $('name').textContent = item.o.name; $('address').textContent = item.o.address; $('facts').innerHTML = item.o.facts.map(([n, word]) => `<div><dt>${word}</dt><dd>${n}</dd></div>`).join(''); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
+  const [wide, shape] = NAMES[item.o.name]; $('name').innerHTML = `<svg viewBox="60 -720 ${wide - 60} 730" role="img" aria-label="${item.o.name}"><path d="${shape}"/></svg>`; // Bank Gothic в контурах, см. bake-names.py
+  $('address').textContent = item.o.address; air.show(item, view(item).far); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
   $('card').classList.remove('in'); void $('card').offsetWidth; $('card').classList.add('in');
   items.forEach((q) => q.link.setAttribute('aria-current', q === item));
   item.link.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still ? 'auto' : 'smooth' });
@@ -284,7 +288,7 @@ function step(dt) {
   sky.position.copy(camera.position);
   const view = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); // улицы подписаны так, чтобы читались с этой стороны
   const name = clamp((7200 - eye) / 2500, 0, 1) * 0.55 * (1 - f.w) * U.uGrow.value; city.names.visible = name > 0.01; city.names.children.forEach((m) => { m.material.opacity = name; m.rotation.y = m.userData.turn + (Math.cos(m.userData.turn - view) < 0 ? Math.PI : 0); m.scale.setScalar(clamp(eye / 4200, 0.25, 1.4)); });
-  camera.updateMatrixWorld(); tags();
+  camera.updateMatrixWorld(); tags(); air.update(camera, U.uTime.value, !!current && !!focusTo);
 }
 function frame(t) {
   step(Math.min(0.1, (t - last) / 1000)); last = t;

@@ -11,7 +11,7 @@ body:not(.ready) > :not(#scene, #load) { opacity: 0; }
 /* затемнение под текстом сверху и снизу */
 body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%); }
 .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%), linear-gradient(90deg, rgba(2, 6, 13, .88) 18%, transparent 46%); }
-header, #tags, #card, #index, #credit { z-index: 1; }
+header, #tags, #facts, #facts + svg, #card, #index, #credit { z-index: 1; }
 header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; right: 36px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 #logo-home { pointer-events: auto; }
 #logo { display: block; width: 116px; fill: var(--ink); }
@@ -36,23 +36,30 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 #card { position: fixed; left: 36px; bottom: 128px; max-width: min(46vw, 760px); pointer-events: none; opacity: 0; visibility: hidden; }
 .open #card { opacity: 1; visibility: visible; }
 #count { color: var(--hot); font-variant-numeric: tabular-nums; }
-#name { font: 300 clamp(36px, 5.6vw, 92px)/1.02 Unbounded, sans-serif; letter-spacing: -.03em; margin: 10px 0 16px -.04em; }
+#name { margin: 14px 0 18px; }
+#name svg { display: block; height: clamp(34px, 4.6vw, 76px); max-width: 100%; fill: var(--ink); overflow: visible; }
 #address { font-size: 18px; color: var(--soft); }
-#card h3 { font: 600 15px Manrope, sans-serif; color: #4cc4ff; padding-left: 12px; border-left: 3px solid #2f8cff; line-height: 1; margin: 30px 0 18px; }
-#facts { display: grid; grid-template-columns: max-content max-content; gap: 18px 56px; }
-#facts div { display: flex; flex-direction: column-reverse; }
-#facts dd { font: 600 58px/1 Oxanium, sans-serif; white-space: nowrap; width: max-content; color: transparent; background: linear-gradient(100deg, #3d8bff, #2fe3ff); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 14px rgba(47, 170, 255, .45)); }
-#facts dt { font-weight: 600; font-size: 16px; margin-top: 4px; }
+
+/* цифры в воздухе у дома */
+#facts, #facts + svg { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#facts.on, #facts + svg.on { opacity: 1; }
+#facts div { position: absolute; left: 0; top: 0; width: max-content; display: flex; flex-direction: column-reverse; will-change: transform; transform-origin: 0 0; }
+#facts canvas { display: block; }
+#facts dt { font-weight: 600; font-size: 16px; line-height: 20px; margin-top: 10px; text-shadow: 0 0 8px #02060d, 0 0 3px #02060d, 0 0 16px #02060d; }
+#facts .left { text-align: right; } #facts .left dd { align-self: flex-end; }
+#facts + svg polyline { fill: none; stroke: var(--glow); stroke-width: 1; opacity: .65; }
+#facts + svg circle { fill: #02060d; stroke: var(--glow); stroke-width: 1.5; }
+
 .moves { display: flex; align-items: center; gap: 10px; margin-top: 28px; pointer-events: auto; width: max-content; }
 .moves button, #zoom button { height: 48px; min-width: 48px; display: grid; place-items: center; border: 1px solid rgba(111, 200, 255, .35); background: rgba(4, 16, 34, .55); transition: background .2s, border-color .2s; }
 .moves button:hover, #zoom button:hover { border-color: var(--glow); background: rgba(20, 80, 140, .5); }
-#zoom { position: fixed; right: 36px; top: 50%; transform: translateY(-50%); display: grid; gap: 10px; z-index: 1; }
+#zoom { position: fixed; right: 36px; bottom: 128px; display: grid; gap: 10px; z-index: 1; }
 .moves svg, #zoom svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 #home, #orbit { padding: 0 20px; }
 #orbit { min-width: 92px; }
 #orbit[aria-pressed=true] { border-color: var(--hot); }
 #card.in > * { animation: rise .9s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(.5s + var(--n, 0) * .08s); }
-#name { --n: 1; } #address { --n: 2; } #card h3 { --n: 3; } #facts { --n: 4; } .moves { --n: 5; }
+#name { --n: 1; } #address { --n: 2; } .moves { --n: 3; }
 @keyframes rise { from { opacity: 0; transform: translateY(26px); } }
 
 /* строка объектов внизу */
@@ -65,8 +72,6 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 #load { position: fixed; inset: 0; display: grid; place-items: center; font: 300 18px Unbounded, sans-serif; color: var(--soft); pointer-events: none; }
 .ready #load { display: none; }
 
-/* экран низкий: цифры в одну строку, чтобы карточка поместилась */
-@media (max-height: 760px) and (min-width: 761px) { #facts { display: flex; gap: 32px; } #facts dd { font-size: 42px; } }
 /* палец толще мыши: у подписей больше место для нажатия */
 @media (pointer: coarse) { .tag span::after { content: ''; position: absolute; inset: -12px -10px; } #index button { padding-top: 20px; padding-bottom: 16px; } }
 @media (max-width: 760px) {
@@ -75,11 +80,8 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
   .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 54%, rgba(2, 6, 13, .9) 76%); }
   #card { left: 20px; right: 20px; bottom: 104px; max-width: none; }
   #address { font-size: 15px; }
-  #card h3 { margin: 16px 0 10px; font-size: 13px; }
-  #facts { display: flex; gap: 20px; }
-  #facts dd { font-size: 29px; }
-  #facts dt { font-size: 11px; }
-  #zoom { right: 14px; top: 36%; }
+  #facts dt { font-size: 11px; line-height: 14px; margin-top: 6px; }
+  #zoom { right: 14px; top: 76px; bottom: auto; }
   .moves { margin-top: 18px; }
   #home, #orbit { padding: 0 14px; }
   #orbit { min-width: 78px; }
