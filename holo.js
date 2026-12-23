@@ -5,7 +5,7 @@ export const time = { value: 0 };
 const MIN_EDGE = 5; // м: мелкие детали не обводим, иначе дом превращается в сетку
 
 export function hologram(model) {
-  const uniforms = { uScan: { value: -50 }, uTime: time, uRise: { value: 0 } };
+  const uniforms = { uScan: { value: -50 }, uTime: time, uRise: { value: 0 }, uGhost: { value: 0 } }; // uGhost: 1 — от дома остались только рёбра
   const patched = new Set();
   model.object.updateMatrixWorld(true);
   const points = [], size = new THREE.Vector3(), v = new THREE.Vector3();
@@ -50,7 +50,7 @@ export function hologram(model) {
   const edges = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uScan, uRise; varying float vY; void main() { if (vY > uRise) discard; gl_FragColor = vec4(vec3(0.10, 0.52, 1.0) * mix(0.75, 0.0, 1.0 - smoothstep(uScan - 6.0, uScan, vY)), 1.0); }',
+    fragmentShader: 'uniform float uScan, uRise, uGhost; varying float vY; void main() { if (vY > max(uRise, uGhost * 140.0)) discard; gl_FragColor = vec4(vec3(0.10, 0.52, 1.0) * (1.0 - 0.55 * uGhost) * mix(0.75, 0.0, 1.0 - smoothstep(uScan - 6.0, uScan, vY)), 1.0); }',
   }));
   model.object.add(edges);
   return uniforms;

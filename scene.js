@@ -141,6 +141,7 @@ const city = await buildCity().catch((e) => { $('load').textContent = 'Не уд
 scene.add(city.group);
 const neighbour = new THREE.Mesh(barcelona, city.silhouette()), [bx, bz] = city.at(...barcelonaAt);
 neighbour.position.set(bx, 0, bz); neighbour.frustumCulled = false; scene.add(neighbour);
+const rim = new THREE.LineSegments(new THREE.EdgesGeometry(barcelona, 30), city.outline()); rim.position.copy(neighbour.position); rim.frustumCulled = false; rim.renderOrder = 4; scene.add(rim);
 
 const items = OBJECTS.map((o, i) => {
   const model = BUILD[o.model](), holder = new THREE.Group(), [x, z] = city.at(...o.coords);
@@ -262,12 +263,16 @@ function step(dt) {
   const f = U.uFocus.value, k = Math.min(1, dt * (focusTo ? 2.2 : 4));
   f.w += (focusTo - f.w) * k; if (f.w < 0.004 && !focusTo) f.w = 0;
   if (focusAt && focusTo && (f.w < 0.12 || f.x === focusAt.x)) { f.x = focusAt.x; f.y = focusAt.z; f.z = focusAt.radius * 1.45 + 45; }
+  // прозрачные силуэты рисуем только рядом с выбранным домом
+  rim.visible = f.w > 0.01;
+  city.ghosts.forEach((m) => { const s = m.geometry.boundingSphere; m.visible = f.w > 0.01 && Math.hypot(s.center.x - f.x, s.center.z - f.y) < s.radius + f.z * 2.6; });
   items.forEach((q) => {
     q.show.value += ((current ? 0 : smooth((U.uGrow.value - 0.72) / 0.2)) - q.show.value) * Math.min(1, dt * 4);
-    q.uniforms.uRise.value = smooth((U.uGrow.value - 0.62 - q.i * 0.008) / 0.22) * 140 * (q === current ? 1 : 1 - clamp(f.w * 1.1, 0, 1) * (Math.hypot(q.x - f.x, q.z - f.y) < f.z * 2.6)); // соседний наш дом не загораживает выбранный
-    q.holder.visible = q.uniforms.uRise.value > 0.5;
+    const ghost = q === current ? 0 : clamp(f.w * 1.1, 0, 1) * (Math.hypot(q.x - f.x, q.z - f.y) < f.z * 2.6); // соседний наш дом не загораживает выбранный: от него остаются рёбра
+    q.uniforms.uRise.value = smooth((U.uGrow.value - 0.62 - q.i * 0.008) / 0.22) * 140 * (1 - ghost); q.uniforms.uGhost.value = ghost;
+    q.holder.visible = q.uniforms.uRise.value > 0.5 || ghost > 0;
     // издалека хватает светящихся рёбер: тысячи мелких деталей не рисуем
-    const full = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < 3500; if (full !== q.full) { q.full = full; q.parts.forEach((m) => { m.visible = full; }); }
+    const full = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < 3500 && ghost < 0.99; if (full !== q.full) { q.full = full; q.parts.forEach((m) => { m.visible = full; }); }
     if (q === current && focusTo) q.uniforms.uScan.value = q.uniforms.uScan.value < 0 ? 0 : Math.min(q.height + 40, q.uniforms.uScan.value + dt * (q.height / 2.6));
   });
   // выбранный дом стоит правее текста
