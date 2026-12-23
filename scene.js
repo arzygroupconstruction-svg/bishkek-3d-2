@@ -28,7 +28,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 32, 24), new THREE.Sh
   fragmentShader: 'varying vec3 vP; void main() { float y = max(vP.y, 0.0); vec3 c = mix(vec3(0.0025, 0.008, 0.02), vec3(0.0008, 0.002, 0.006), smoothstep(0.0, 0.5, y)); c += vec3(0.006, 0.035, 0.08) * exp(-y * 24.0) * (0.65 - 0.35 * vP.z); gl_FragColor = vec4(c, 1.0); }' }));
 sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 
-const controls = new MapControls(camera, renderer.domElement);
+const canvas = renderer.domElement, controls = new MapControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 120, maxDistance: 19000, minPolarAngle: 0.15, maxPolarAngle: 1.42, zoomToCursor: true, autoRotateSpeed: 0.22 });
 
 function resize() {
@@ -49,7 +49,7 @@ function fly(to, seconds) {
   const from = now(), way = Math.hypot(to.x - from.x, to.z - from.z);
   to = { ...to, turn: from.turn + ((to.turn - from.turn + 540) % 360 + 360) % 360 - 180 };
   // дальний перелёт идёт дугой: камера поднимается и видно, куда летим
-  stopOrbit(); flight = { from, to, t: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
+  stopOrbit(); for (const key in push) push[key] = 0; flight = { from, to, t: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
   controls.enabled = false;
 }
 
@@ -61,6 +61,57 @@ function orbitPose({ from, to, t }) {
   for (const key in to) p[key] = from[key] + (to[key] - from[key]) * b;
   return { ...p, turn: from.turn + 360 * k, tilt: p.tilt + wave * (low ? 6 : -24), far: p.far * (1 + wave * (low ? -0.15 : 0.12)) };
 }
+// ---------- пальцы и кнопки + −: копим сдвиг, камера плавно его догоняет ----------
+const push = { x: 0, z: 0, turn: 0, tilt: 0, zoom: 0 };
+function glide(dt) {
+  if (Object.values(push).every((v) => Math.abs(v) < 1e-4)) return;
+  const p = now(), k = 1 - Math.exp(-dt * 13), part = {};
+  for (const key in push) { part[key] = push[key] * k; push[key] -= part[key]; }
+  place({ x: p.x + part.x, y: p.y, z: p.z + part.z, turn: p.turn + part.turn, tilt: clamp(p.tilt + part.tilt, 9, 81), far: clamp(p.far * Math.exp(part.zoom), 120, 19000) });
+}
+// сдвиг по земле на столько метров, сколько прошёл палец
+function drag(dx, dy) {
+  const p = now(), a = p.turn * Math.PI / 180, m = p.far * U.uPixel.value, side = -dx * m, ahead = dy * m / Math.max(0.3, Math.cos(p.tilt * Math.PI / 180));
+  push.x += side * Math.cos(a) - ahead * Math.sin(a); push.z += -side * Math.sin(a) - ahead * Math.cos(a);
+}
+// человек взялся за карту: перелёт и облёт уступают
+function grab() { if (flight && current) focusTo = 1; flight = null; if (orbit) stopOrbit(); controls.enabled = true; controls.autoRotate = false; }
+const fingers = new Map(); let grip = null, moved = false;
+function gripNow() { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, long: Math.hypot(b[0] - a[0], b[1] - a[1]), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
+function touchDown(e) {
+  if (e.pointerType !== 'touch') return;
+  if (!fingers.size) moved = false;
+  fingers.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]);
+  if (fingers.size === 2) { moved = true; grab(); grip = { ...gripNow(), start: gripNow(), ids: [...fingers.values()].map((f) => f.slice(0, 2)), mode: null, twist: false }; }
+}
+function touchMove(e) {
+  const f = fingers.get(e.pointerId); if (!f) return;
+  const dx = e.clientX - f[0], dy = e.clientY - f[1];
+  if (fingers.size === 1) {
+    if (!moved && Math.hypot(e.clientX - f[2], e.clientY - f[3]) < 10) return; // дрожание пальца — ещё не жест
+    if (!moved) { moved = true; grab(); }
+    if (current) { push.turn -= dx * 0.32; push.tilt -= dy * 0.2; } else drag(dx, dy);
+  }
+  f[0] = e.clientX; f[1] = e.clientY;
+  if (fingers.size !== 2 || !grip) return;
+  const g = gripNow(), turn = (from) => ((g.angle - from) * 180 / Math.PI + 540) % 360 - 180;
+  if (!grip.mode) {
+    // оба пальца вместе вверх или вниз — наклон; всё остальное — масштаб и поворот
+    const [a, b] = [...fingers.values()].map((q, i) => [q[0] - grip.ids[i][0], q[1] - grip.ids[i][1]]);
+    if (Math.max(Math.hypot(...a), Math.hypot(...b)) < 14) return;
+    if (Math.min(Math.hypot(...a), Math.hypot(...b)) < 5 && Math.hypot(...a) + Math.hypot(...b) < 40) return;
+    grip.mode = a[1] * b[1] > 0 && Math.abs(a[1]) > Math.abs(a[0]) && Math.abs(b[1]) > Math.abs(b[0]) && Math.abs(g.long - grip.start.long) < 30 ? 'tilt' : 'pinch';
+  }
+  if (grip.mode === 'tilt') push.tilt -= (g.y - grip.y) * 0.22;
+  else {
+    const zoom = Math.log(grip.long / Math.max(20, g.long)); push.zoom += zoom;
+    if (!current) { drag(g.x - grip.x, g.y - grip.y); const k = Math.exp(zoom) - 1; drag((g.x - innerWidth / 2) * k, (g.y - innerHeight / 2) * k); } // приближаем то, что между пальцами
+    grip.twist ||= Math.abs(turn(grip.start.angle)) > 8; if (grip.twist) push.turn += turn(grip.angle);
+  }
+  Object.assign(grip, g);
+}
+function touchUp(e) { if (fingers.delete(e.pointerId)) grip = null; }
+
 function stopOrbit() { orbit = null; $('orbit').textContent = 'Облёт'; $('orbit').setAttribute('aria-pressed', false); }
 
 // ---------- здания ----------
@@ -122,17 +173,19 @@ function open(i) {
   current = item; focusTo = 0; focusAt = item;
   const way = Math.hypot(item.x - controls.target.x, item.z - controls.target.z);
   fly(view(item), clamp(2.4 + way / 4500, 2.6, 4.6));
-  document.body.classList.add('open');
+  handle(true); document.body.classList.add('open');
   $('name').textContent = item.o.name; $('address').textContent = item.o.address; $('facts').innerHTML = item.o.facts.map(([n, word]) => `<div><dt>${word}</dt><dd>${n}</dd></div>`).join(''); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
   $('card').classList.remove('in'); void $('card').offsetWidth; $('card').classList.add('in');
   items.forEach((q) => q.link.setAttribute('aria-current', q === item));
   item.link.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still ? 'auto' : 'smooth' });
   history.replaceState(null, '', `#${item.o.model}`);
 }
+// у дома мышь вращает вокруг него, над городом двигает карту
+function handle(near) { controls.mouseButtons.LEFT = near ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; controls.mouseButtons.RIGHT = near ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.zoomToCursor = !near; }
 function home() {
   if (!current) { fly(HOME, 2.5); return; }
   current.uniforms.uScan.value = -50; current = null; focusTo = 0;
-  document.body.classList.remove('open'); items.forEach((q) => q.link.removeAttribute('aria-current'));
+  handle(false); document.body.classList.remove('open'); items.forEach((q) => q.link.removeAttribute('aria-current'));
   fly(HOME, 3.2); history.replaceState(null, '', location.pathname + location.search);
 }
 $('prev').onclick = () => open(current.i - 1); $('next').onclick = () => open(current.i + 1);
@@ -148,12 +201,17 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') open(current ? current.i - 1 : items.length - 1);
 });
 
+controls.touches = {}; // пальцы ведём сами, controls остаётся мышь
+[canvas, $('tags')].forEach((el) => el.addEventListener('pointerdown', touchDown));
+addEventListener('pointermove', touchMove); addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchUp);
+$('tags').addEventListener('click', (e) => { if (moved && e.detail && e.pointerType !== 'mouse') { e.stopPropagation(); moved = false; } }, true); // палец начал движение на подписи — это не нажатие
+$('zoom').children[0].onclick = () => { grab(); push.zoom -= 0.5; }; $('zoom').children[1].onclick = () => { grab(); push.zoom += 0.5; };
+
 let down = null; const ray = new THREE.Raycaster(), hit = new THREE.Vector3();
-const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; controls.autoRotate = false; stopOrbit(); });
 canvas.addEventListener('wheel', () => { controls.autoRotate = false; stopOrbit(); }, { passive: true });
 canvas.addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  if (!down || (e.pointerType === 'touch' ? moved : Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
   const found = items.map((q) => [q, ray.ray.intersectBox(q.box, hit) ? hit.distanceTo(camera.position) : Infinity]).sort((a, b) => a[1] - b[1])[0];
   if (found[1] < Infinity && found[0] !== current) open(found[0].i);
@@ -198,7 +256,7 @@ function step(dt) {
     orbit.t += dt / LAP; place(orbitPose(orbit)); if (orbit.t >= 1) { stopOrbit(); controls.autoRotate = !still; }
   } else {
     controls.target.x = clamp(controls.target.x, -9000, 9000); controls.target.z = clamp(controls.target.z, -8000, 9000); controls.target.y = clamp(controls.target.y, 0, 60);
-    controls.update(dt); if (camera.position.y < 12) camera.position.y = 12;
+    glide(dt); controls.update(dt); if (camera.position.y < 12) camera.position.y = 12;
   }
   // площадка вокруг выбранного дома: сначала гаснет прежняя, потом зажигается новая
   const f = U.uFocus.value, k = Math.min(1, dt * (focusTo ? 2.2 : 4));

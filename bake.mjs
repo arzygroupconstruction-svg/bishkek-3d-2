@@ -58,6 +58,8 @@ cells.forEach(([X, Y], n) => {
   const fill = (f, one) => geo(f).forEach((r) => { r = clipRing(open(r)); if (r && area(r) > 0) one(r.map(m)); });
   const plant = (f) => fill(f, (r) => { const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]), [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; for (let i = Math.round((b - a) * (d - c) / 260); i-- > 0;) { const x = a + rnd() * (b - a), z = c + rnd() * (d - c); if (z < SOUTH && inside(x, z, r) && !gone.some((g) => inside(x, z, g))) trees.push(round(x), round(z)); } });
   each('park', plant); each('landcover', (f) => ['wood', 'grass'].includes(f.properties.class) && plant(f));
+  // реки и открытые каналы; ручьи, арыки и трубы под землёй не берём
+  each('waterway', (f) => { const c = { river: 3, canal: 4 }[f.properties.class]; if (!c || f.properties.brunnel === 'tunnel') return; geo(f).flatMap(clipLine).forEach((q) => { const l = simplify(q.map(m), 2); if (l[0][1] < SOUTH) roads.push([c, l]); }); });
   each('water', (f) => fill(f, (r) => { r = simplify([...r, r[0]], 2).slice(0, -1); if (r.length > 2 && r[0][1] < SOUTH) water.push(r.length, ...r.flatMap(([x, z]) => [round(x), round(z)])); }));
   chunks.push(chunk);
 });
@@ -81,7 +83,7 @@ const streets = Object.entries(names).map(([name, l]) => { l.sort((a, b) => b[0]
 
 const parts = [], put = (list) => { const at = parts.reduce((q, p) => q + p.length, 0); parts.push(list); return [at, list.length]; };
 const head = { anchor: ANCHOR, meters: TM, chunks: chunks.filter((c) => c.boxes.length || c.polys.length).map((c) => ({ boxes: put(c.boxes), polys: put(c.polys) })),
-  roads: [0, 1, 2].map((k) => put(roads.filter((r) => r[0] === k).flatMap(([, l]) => [l.length, ...l.flatMap(([x, z]) => [round(x), round(z)])]))), trees: put(trees), water: put(water),
+  roads: [0, 1, 2, 3, 4].map((k) => put(roads.filter((r) => r[0] === k).flatMap(([, l]) => [l.length, ...l.flatMap(([x, z]) => [round(x), round(z)])]))), trees: put(trees), water: put(water),
   ground: { x1: gx1, z1: gz1, x2: gx2, z2: gz2, nx: G.nx, nz: G.nz, at: put([...heights]) }, streets };
 const all = Int16Array.from(parts.flat()); if (parts.flat().some((v) => Math.abs(v) > 32767)) throw Error('число не помещается');
 fs.mkdirSync(`${OUT}/data`, { recursive: true }); fs.writeFileSync(`${OUT}/data/city.bin`, Buffer.from(all.buffer)); fs.writeFileSync(`${OUT}/data/city.json`, JSON.stringify(head));

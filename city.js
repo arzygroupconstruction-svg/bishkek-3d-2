@@ -117,6 +117,9 @@ const ROADS = [
   { meters: 7, px: 0.55, color: [0.012, 0.075, 0.16], pulse: 0 },
   { meters: 11, px: 1.3, color: [0.03, 0.22, 0.42], pulse: 0.8 },
   { meters: 15, px: 2.1, color: [0.95, 0.24, 0.045], pulse: 1.6 },
+  // реки и каналы: pulse 0 — вместо бегущих огней медленная рябь
+  { meters: 34, px: 3.4, color: [0.02, 0.5, 0.6], pulse: 0 },
+  { meters: 18, px: 2, color: [0.015, 0.34, 0.42], pulse: 0 },
 ];
 function road(raw, { meters, px, color, pulse }, order) {
   const at = [], dir = [], side = [], index = [];
@@ -157,6 +160,7 @@ function road(raw, { meters, px, color, pulse }, order) {
         float drawn = smoothstep(0.0, 700.0, uGrow * 30000.0 - length(vPlace));
         float run = pow(fract(vAlong / 900.0 - uTime * 0.09), 22.0) + pow(fract(-vAlong / 1300.0 - uTime * 0.06), 30.0);
         vec3 color = uLook.rgb * (0.62 + 0.38 * (1.0 - abs(vAcross))) + (uLook.rgb * 1.6 + 0.12) * run * uLook.w;
+        if (uLook.w == 0.0) color *= 0.85 + 0.25 * sin(vAlong * 0.025 - uTime * 1.3);
         color += uLook.rgb * 2.0 * smoothstep(1500.0, 0.0, uGrow * 30000.0 - length(vPlace));
         color *= mix(1.0, 0.07, uFocus.w);
         gl_FragColor = vec4(haze(color, vFar), drawn * shore(vPlace) * (1.0 - stage(vPlace)));
@@ -276,16 +280,16 @@ export async function buildCity() {
     if (b.length) group.add(new THREE.Mesh(sphere(boxes(b, i), (f) => { for (let k = 0; k < b.length; k += 6) f(b[k] / 2, b[k + 1] / 2); }), boxMaterial));
     if (c.polys[1]) { const g = polygons(part(c.polys), i), p = g.attributes.position; group.add(new THREE.Mesh(sphere(g, (f) => { for (let k = 0; k < p.count; k++) f(p.getX(k), p.getZ(k)); }), polyMaterial)); }
   });
-  info.roads.forEach((r, k) => group.add(road(part(r), ROADS[k], k + 1)));
+  info.roads.forEach((r, k) => group.add(road(part(r), ROADS[k], k > 2 ? 0 : k + 1)));
   const spots = part(info.trees), trees = []; for (let i = 0; i < spots.length; i += 2) trees.push(spots[i] / 2, 3 + (i * 7 % 11) / 2, spots[i + 1] / 2);
-  group.add(cloud(trees, [0.012, 0.15, 0.13, 5]), streams());
+  group.add(cloud(trees, [0.035, 0.3, 0.14, 8]), streams());
 
   const w = part(info.water), pos = [], index = [];
   for (let i = 0; i < w.length;) { const ring = []; for (let k = w[i++]; k-- > 0; i += 2) ring.push(new THREE.Vector2(w[i] / 2, w[i + 1] / 2)); const at = pos.length / 3; ring.forEach((p) => pos.push(p.x, 0, p.y)); THREE.ShapeUtils.triangulateShape(ring, []).forEach((t) => index.push(...t.map((k) => at + k))); }
   const lake = new THREE.BufferGeometry(); lake.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lake.setIndex(index);
   const water = new THREE.Mesh(lake, material({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vP; varying float vFar; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vFar = gl_Position.w; }',
-    fragmentShader: 'varying vec2 vP; varying float vFar; void main() { float s = 0.5 + 0.5 * sin(vP.y * 0.09 + sin(vP.x * 0.03) * 2.0 + uTime); gl_FragColor = vec4(haze(vec3(0.004, 0.05, 0.11) * (0.8 + 0.4 * s) * mix(1.0, 0.3, uFocus.w), vFar), shore(vP) * smoothstep(0.3, 0.6, uGrow) * (1.0 - stage(vP))); }' }));
+    fragmentShader: 'varying vec2 vP; varying float vFar; void main() { float s = 0.5 + 0.5 * sin(vP.y * 0.09 + sin(vP.x * 0.03) * 2.0 + uTime); gl_FragColor = vec4(haze(vec3(0.008, 0.2, 0.27) * (0.8 + 0.4 * s) * mix(1.0, 0.3, uFocus.w), vFar), shore(vP) * smoothstep(0.3, 0.6, uGrow) * (1.0 - stage(vP))); }' }));
   water.frustumCulled = false;
   const land = ground(info.ground, part(info.ground.at));
   const names = streetNames(info.streets);
