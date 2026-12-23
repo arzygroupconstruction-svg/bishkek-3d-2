@@ -43,10 +43,10 @@ h1 { position: absolute; right: 0; font: 500 14px Manrope, sans-serif; color: va
 #address { font-size: 18px; color: var(--soft); }
 
 /* цифры дома под адресом */
-#facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin-top: 22px; }
+#facts { display: flex; flex-wrap: wrap; gap: 12px 34px; margin-top: 24px; }
 #facts div { display: flex; flex-direction: column-reverse; }
-#facts dd { font: 600 34px/1 Oxanium, sans-serif; color: #ff9a5c; }
-#facts dt { margin-top: 6px; font-size: 13px; color: var(--soft); }
+#facts dd { font: 600 54px/1 Oxanium, sans-serif; color: #ff9a5c; }
+#facts dt { margin-top: 6px; font-size: 15px; color: var(--soft); }
 
 .moves { display: flex; align-items: center; gap: 10px; margin-top: 28px; pointer-events: auto; width: max-content; }
 .moves button, #zoom button { height: 48px; min-width: 48px; display: grid; place-items: center; border: 1px solid rgba(111, 200, 255, .35); background: rgba(4, 16, 34, .55); transition: background .2s, border-color .2s; }
@@ -79,9 +79,9 @@ h1 { position: absolute; right: 0; font: 500 14px Manrope, sans-serif; color: va
   .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 54%, rgba(2, 6, 13, .9) 76%); }
   #card { left: 20px; right: 20px; bottom: 104px; max-width: none; }
   #address { font-size: 15px; }
-  #facts { gap: 8px 20px; margin-top: 14px; }
-  #facts dd { font-size: 24px; }
-  #facts dt { font-size: 11px; margin-top: 4px; }
+  #facts { gap: 8px 12px; margin-top: 14px; }
+  #facts dd { font-size: 34px; }
+  #facts dt { font-size: 12px; margin-top: 4px; }
   #zoom { right: 14px; top: 76px; bottom: auto; }
   .moves { margin-top: 18px; gap: 6px; }
   .moves button { min-width: 44px; font-size: 12.5px; }
