@@ -3,7 +3,7 @@
 import glob, hashlib, json, re
 files = sorted(f for f in glob.glob('*.js') + glob.glob('data/*') + ['style.css'] if not f.startswith('._'))
 v = hashlib.sha1(b''.join(open(f, 'rb').read() for f in files)).hexdigest()[:8]
-modules = [f for f in files if f in ('air.js', 'city.js', 'holo.js', 'silhouettes.js') or f.startswith('model-')]
+modules = [f for f in files if f in ('city.js', 'holo.js', 'silhouettes.js') or f.startswith('model-')]
 THREE = 'https://cdn.jsdelivr.net/npm/three@0.180.0/'
 page = open('index.html').read()
 page = re.sub(r'(src|href)="([\w-]+\.(?:js|css))(?:\?v=\w+)?"', rf'\1="\2?v={v}"', page)

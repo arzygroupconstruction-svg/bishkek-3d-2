@@ -7,7 +7,6 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCity, U, streetNames } from './city.js';
 import { hologram, time } from './holo.js';
-import { createAir } from './air.js';
 import { geometry as barcelona, ORIGIN as barcelonaAt } from './silhouettes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +40,7 @@ addEventListener('resize', resize); resize();
 
 // ---------- камера: цель + расстояние + наклон + поворот ----------
 const HOME = { x: 200, y: 0, z: 700, far: 8900, tilt: 75.5, turn: 166 };
-let flight = null, orbit = null, shift = 0;
+let flight = null, orbit = null, shift = 0, lift = 0;
 const place = (p) => { const t = p.tilt * Math.PI / 180, a = p.turn * Math.PI / 180;
   controls.target.set(p.x, p.y, p.z); camera.position.set(p.x + Math.sin(a) * Math.sin(t) * p.far, p.y + Math.cos(t) * p.far, p.z + -Math.cos(a) * Math.sin(t) * p.far * -1); camera.lookAt(controls.target); };
 const now = () => { const d = camera.position.clone().sub(controls.target), far = d.length();
@@ -172,8 +171,6 @@ const items = OBJECTS.map((o, i) => {
 });
 
 // ---------- выбор объекта ----------
-await document.fonts.load('600 20px Oxanium', '0').catch(() => {}); // цифры из точек снимаются с этого шрифта
-const air = createAir($('facts'), still);
 let current = null, focusTo = 0, focusAt = null;
 function view(item) {
   const size = Math.max(item.height * 1.15, item.radius * 1.25);
@@ -205,7 +202,7 @@ function open(i) {
   fly(view(item), clamp(2.4 + way / 4500, 2.6, 4.6));
   handle(true); document.body.classList.add('open');
   const [wide, shape] = NAMES[item.o.name]; $('name').innerHTML = `<svg viewBox="60 -720 ${wide - 60} 730" role="img" aria-label="${item.o.name}"><path d="${shape}"/></svg>`; // Bank Gothic в контурах, см. bake-names.py
-  $('address').textContent = item.o.address; air.show(item, view(item).far); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
+  $('address').textContent = item.o.address; $('facts').innerHTML = item.o.facts.map(([value, word]) => `<div><dt>${word}</dt><dd>${value}</dd></div>`).join(''); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
   $('card').classList.remove('in'); void $('card').offsetWidth; $('card').classList.add('in');
   items.forEach((q) => q.link.setAttribute('aria-current', q === item));
   item.link.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still ? 'auto' : 'smooth' });
@@ -310,9 +307,10 @@ function step(dt) {
     const full = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < 3500 && ghost < 0.99; if (full !== q.full) { q.full = full; q.parts.forEach((m) => { m.visible = full; }); }
     if (q === current && focusTo) q.uniforms.uScan.value = q.uniforms.uScan.value < 0 ? 0 : Math.min(q.height + 40, q.uniforms.uScan.value + dt * (q.height / 2.6));
   });
-  // выбранный дом стоит правее текста
+  // выбранный дом стоит правее текста, на телефоне — выше него
   shift += ((current && !phone() ? (above ? 0.06 : 0.17) : 0) - shift) * Math.min(1, dt * 2.5);
-  camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, 0, innerWidth, innerHeight);
+  lift += ((current && !above && phone() ? 0.09 : 0) - lift) * Math.min(1, dt * 2.5);
+  camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, lift * innerHeight, innerWidth, innerHeight);
   const eye = camera.position.distanceTo(controls.target); camera.near = clamp(Math.min(eye, camera.position.y * 3) * 0.05, 1, 200); camera.updateProjectionMatrix();
   bloom.strength = 0.5 - f.w * 0.22; bloom.threshold = 0.32 + f.w * 0.4;
   U.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
@@ -321,7 +319,7 @@ function step(dt) {
   const name = clamp((7200 - eye) / 2500, 0, 1) * 0.55 * (1 - f.w) * U.uGrow.value * !above; city.names.visible = name > 0.01; const upright = (m) => { m.rotation.y = m.userData.turn + (Math.cos(m.userData.turn - view) < 0 ? Math.PI : 0); };
   city.names.children.forEach((m) => { m.material.opacity = name; upright(m); m.scale.setScalar(clamp(eye / 4200, 0.25, 1.4)); });
   nearNames?.children.forEach((m) => { m.material.opacity += ((m.userData.kind ? 1 : 0.75) - m.material.opacity) * Math.min(1, dt * 1.5); upright(m); m.scale.setScalar(clamp(eye / 2000, 0.3, 1.6) * (m.userData.kind ? 0.62 : 0.44)); });
-  camera.updateMatrixWorld(); tags(); air.update(camera, U.uTime.value, !!current && !!focusTo);
+  camera.updateMatrixWorld(); tags();
 }
 function frame(t) {
   step(Math.min(0.1, (t - last) / 1000)); last = t;
