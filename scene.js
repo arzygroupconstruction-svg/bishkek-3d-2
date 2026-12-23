@@ -40,7 +40,7 @@ addEventListener('resize', resize); resize();
 
 // ---------- камера: цель + расстояние + наклон + поворот ----------
 const HOME = { x: 200, y: 0, z: 700, far: 8900, tilt: 75.5, turn: 166 };
-let pose = null, flight = null, shift = 0;
+let flight = null, orbit = null, shift = 0;
 const place = (p) => { const t = p.tilt * Math.PI / 180, a = p.turn * Math.PI / 180;
   controls.target.set(p.x, p.y, p.z); camera.position.set(p.x + Math.sin(a) * Math.sin(t) * p.far, p.y + Math.cos(t) * p.far, p.z + -Math.cos(a) * Math.sin(t) * p.far * -1); camera.lookAt(controls.target); };
 const now = () => { const d = camera.position.clone().sub(controls.target), far = d.length();
@@ -49,9 +49,19 @@ function fly(to, seconds) {
   const from = now(), way = Math.hypot(to.x - from.x, to.z - from.z);
   to = { ...to, turn: from.turn + ((to.turn - from.turn + 540) % 360 + 360) % 360 - 180 };
   // дальний перелёт идёт дугой: камера поднимается и видно, куда летим
-  flight = { from, to, t: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
+  stopOrbit(); flight = { from, to, t: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
   controls.enabled = false;
 }
+
+// облёт: один круг вокруг дома, сначала низко и ближе, потом сверху и дальше
+const LAP = 28;
+const lap = (t) => { const a = 0.12, n = 2 * a * (1 - a); return t < a ? t * t / n : t > 1 - a ? 1 - (1 - t) ** 2 / n : (t - a / 2) / (1 - a); };
+function orbitPose({ from, to, t }) {
+  const k = lap(t), b = smooth(t * LAP / 4), wave = Math.sin(2 * Math.PI * k) ** 2, low = k < 0.5, p = {};
+  for (const key in to) p[key] = from[key] + (to[key] - from[key]) * b;
+  return { ...p, turn: from.turn + 360 * k, tilt: p.tilt + wave * (low ? 6 : -24), far: p.far * (1 + wave * (low ? -0.15 : 0.12)) };
+}
+function stopOrbit() { orbit = null; $('orbit').textContent = 'Облёт'; $('orbit').setAttribute('aria-pressed', false); }
 
 // ---------- здания ----------
 import { buildMunchen } from './model-munchen.js';
@@ -100,16 +110,20 @@ const items = OBJECTS.map((o, i) => {
 
 // ---------- выбор объекта ----------
 let current = null, focusTo = 0, focusAt = null;
+function view(item) {
+  const size = Math.max(item.height * 1.15, item.radius * 1.25);
+  return { x: item.x, y: item.height * (phone() ? 0.3 : 0.42), z: item.z, far: size * (phone() ? 4.4 : 3.15), tilt: 74, turn: -(item.o.look ?? 30) };
+}
 function open(i) {
   const item = items[i = (i + items.length) % items.length]; if (current === item) return;
   intro = false; U.uGrow.value = Math.max(U.uGrow.value, 1);
   controls.autoRotate = false;
   if (current) current.uniforms.uScan.value = -50;
   current = item; focusTo = 0; focusAt = item;
-  const size = Math.max(item.height * 1.15, item.radius * 1.25), way = Math.hypot(item.x - controls.target.x, item.z - controls.target.z);
-  fly({ x: item.x, y: item.height * (phone() ? 0.3 : 0.42), z: item.z, far: size * (phone() ? 4.4 : 3.15), tilt: 74, turn: -(item.o.look ?? 30) }, clamp(2.4 + way / 4500, 2.6, 4.6));
+  const way = Math.hypot(item.x - controls.target.x, item.z - controls.target.z);
+  fly(view(item), clamp(2.4 + way / 4500, 2.6, 4.6));
   document.body.classList.add('open');
-  $('name').textContent = item.o.name; $('address').textContent = item.o.address; $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
+  $('name').textContent = item.o.name; $('address').textContent = item.o.address; $('facts').innerHTML = item.o.facts.map(([n, word]) => `<div><dt>${word}</dt><dd>${n}</dd></div>`).join(''); $('count').textContent = `${String(i + 1).padStart(2, '0')} / ${items.length}`;
   $('card').classList.remove('in'); void $('card').offsetWidth; $('card').classList.add('in');
   items.forEach((q) => q.link.setAttribute('aria-current', q === item));
   item.link.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still ? 'auto' : 'smooth' });
@@ -122,6 +136,11 @@ function home() {
   fly(HOME, 3.2); history.replaceState(null, '', location.pathname + location.search);
 }
 $('prev').onclick = () => open(current.i - 1); $('next').onclick = () => open(current.i + 1);
+$('orbit').onclick = () => {
+  if (orbit) { stopOrbit(); return; }
+  flight = null; controls.enabled = true; controls.autoRotate = false; focusTo = 1;
+  orbit = { from: now(), to: view(current), t: 0 }; $('orbit').textContent = 'Стоп'; $('orbit').setAttribute('aria-pressed', true);
+};
 $('home').onclick = home; $('logo-home').onclick = home;
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') home();
@@ -131,8 +150,8 @@ addEventListener('keydown', (e) => {
 
 let down = null; const ray = new THREE.Raycaster(), hit = new THREE.Vector3();
 const canvas = renderer.domElement;
-canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; controls.autoRotate = false; });
-canvas.addEventListener('wheel', () => { controls.autoRotate = false; }, { passive: true });
+canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; controls.autoRotate = false; stopOrbit(); });
+canvas.addEventListener('wheel', () => { controls.autoRotate = false; stopOrbit(); }, { passive: true });
 canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
@@ -175,6 +194,8 @@ function step(dt) {
     p.far = from.far * (to.far / from.far) ** k + flight.arc * Math.sin(Math.PI * k); place(p);
     if (current && flight.t > 0.55) focusTo = 1;
     if (flight.t >= 1) { flight = null; controls.enabled = true; controls.autoRotate = !still; controls.autoRotateSpeed = current ? 0.55 : 0.22; }
+  } else if (orbit) {
+    orbit.t += dt / LAP; place(orbitPose(orbit)); if (orbit.t >= 1) { stopOrbit(); controls.autoRotate = !still; }
   } else {
     controls.target.x = clamp(controls.target.x, -9000, 9000); controls.target.z = clamp(controls.target.z, -8000, 9000); controls.target.y = clamp(controls.target.y, 0, 60);
     controls.update(dt); if (camera.position.y < 12) camera.position.y = 12;
@@ -208,4 +229,4 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.stage = { run(seconds) { for (let t = 0; t < seconds; t += 0.02) step(0.02); composer.render(); }, camera, controls, items, U, bloom, open, home, renderer, place, stop: () => { flight = null; controls.enabled = true; controls.autoRotate = false; } }; // для проверки из консоли
+window.stage = { run(seconds) { for (let t = 0; t < seconds; t += 0.02) step(0.02); composer.render(); }, camera, controls, items, U, bloom, open, home, renderer, place, stop: () => { flight = null; stopOrbit(); controls.enabled = true; controls.autoRotate = false; } }; // для проверки из консоли
