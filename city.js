@@ -38,7 +38,7 @@ const HOUSE_VERTEX = `
       k *= 1.0 - vStage;
     #endif
     vec4 p = projectionMatrix * modelViewMatrix * vec4(at.x, y * h * k, at.y, 1.0);
-    vFar = p.w;
+    vFar = p.w; p.z -= seed * 3e-5 * p.w; // дома, наложенные друг на друга, не мерцают
     #ifdef GHOST
       vStage = ghost(vStage, at, p.w); if (vStage < 0.004) k = 0.0;
     #endif

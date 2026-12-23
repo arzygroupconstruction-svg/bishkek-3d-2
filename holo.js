@@ -14,6 +14,8 @@ export function hologram(model) {
     (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
       if (!m.isMeshBasicMaterial || m.transparent || patched.has(m)) return;
       patched.add(m);
+      // у деталей в одной плоскости свой порядок: фасад с окнами поверх коробок, поздние поверх ранних — иначе они мерцают
+      m.polygonOffset = true; m.polygonOffsetUnits = -4 * (patched.size + (m.map ? 60 : 0));
       m.customProgramCacheKey = () => 'hologram';
       m.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
@@ -49,7 +51,7 @@ export function hologram(model) {
   });
   const edges = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 1e-4 * gl_Position.w; }', // рёбра чуть ближе стен, на которых лежат
     fragmentShader: 'uniform float uScan, uRise, uGhost; varying float vY; void main() { if (vY > max(uRise, uGhost * 140.0)) discard; gl_FragColor = vec4(vec3(0.10, 0.52, 1.0) * (1.0 - 0.55 * uGhost) * mix(0.75, 0.0, 1.0 - smoothstep(uScan - 6.0, uScan, vY)), 1.0); }',
   }));
   model.object.add(edges);
