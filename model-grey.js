@@ -53,10 +53,7 @@ function glazing(rect, c, night, rnd, u, h, w, height, step) {
 
 // бра на кирпичном пилоне: свет вверх и вниз
 function sconce(rect, c, u, h) {
-  rect(u - 0.28, h + 0.45, 0.56, 0.35, c.sconce + '55');
-  rect(u - 0.16, h + 0.15, 0.32, 0.45, c.sconce);
-  rect(u - 0.16, h - 0.45, 0.32, 0.45, c.sconce);
-  rect(u - 0.28, h - 0.75, 0.56, 0.35, c.sconce + '55');
+  rect.light(u, h, c.sconce);
 }
 
 // фасад задаётся расстоянием s от «стеклянного» края; flip переворачивает его для нужной стороны

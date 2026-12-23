@@ -14,19 +14,27 @@ const COLORS = {
     brick: '#b0654c', brickDark: '#7f4535', stone: '#6d6a6b', stoneDark: '#4c4a4d', green: '#2f9079', greenDark: '#1f6656', greenLight: '#46ab93',
     panel: '#3f444f', panelLight: '#545a66', glass: ['#93a9ba', '#adbdc8', '#75899a', '#cbc4b2'], shade: '#36414e', frame: '#23262d',
     roof: '#43474e', unit: '#667688', paving: '#cbc5bb', road: '#7b7d83', stripe: '#ebe9dd', lawn: '#668a4b', deck: '#d9cdb8', play: '#d9763f', blue: '#4a94c4', yellow: '#e3b64a',
-    balcony: '#55656f', balconyLit: '#7f919c', glassBox: '#5d7f93', frame1: '#23262d', pole: '#4a4d54', umbrella: '#f4f1ea', lamp: '#f3cfa0', led: '#efd3a4', sign: '#fffaf0',
+    glassBox: '#5d7f93', frame1: '#23262d', pole: '#4a4d54', umbrella: '#f4f1ea', lamp: '#f3cfa0', led: '#efd3a4', sign: '#fffaf0',
     car1: '#e8e8e6', car2: '#3a3f47', car3: '#8d2f2b', car4: '#3d5f86',
   },
   night: {
     brick: '#7a3f30', brickDark: '#43231c', stone: '#3f3f47', stoneDark: '#26262d', green: '#1c6d5e', greenDark: '#103f38', greenLight: '#2b9580',
     panel: '#1d212b', panelLight: '#2a2f3b', glass: ['#ffe4b0', '#ffd798', '#fff1d4', '#e9efff'], shade: '#222a39', frame: '#12141a',
     roof: '#1a1d24', unit: '#2b3442', paving: '#2f2e33', road: '#1f2128', stripe: '#77756c', lawn: '#1f2c22', deck: '#45403a', play: '#6a3a22', blue: '#22405f', yellow: '#6b5626',
-    balcony: '#232c3b', balconyLit: '#f3d093', glassBox: '#7d8a80', frame1: '#0d0f13', pole: '#15161b', umbrella: '#8b8578', lamp: '#ffd092', led: '#ffcf8c', sign: '#fff3d8',
+    glassBox: '#7d8a80', frame1: '#0d0f13', pole: '#15161b', umbrella: '#8b8578', lamp: '#ffd092', led: '#ffcf8c', sign: '#fff3d8',
     car1: '#6d6f74', car2: '#15171c', car3: '#431a19', car4: '#1d2c40',
   },
 };
 
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step + 0.001) + 1 }, (_, i) => from + i * step);
+
+// остекление эркеров: четыре варианта комнат и тёмный
+const bayGlass = (theme, number) => sheet(3.2, 0, 2.6, (rect) => {
+  const c = COLORS[theme];
+  rect(0, 0, 3.2, 2.6, c.frame);
+  [0.07, 1.11, 2.15].forEach((u) => rect(u, 0.08, 0.98, 2.44, number ? c.glass[number % 4] : c.shade));
+});
+Object.keys(COLORS).forEach((theme) => { [0, 1, 2, 3].forEach((i) => { COLORS[theme][`bay${i}`] = bayGlass(theme, 60 + i); }); COLORS[theme].bayDark = bayGlass(theme, 0); });
 
 export function buildCalifornia() {
   const kit = createKit(COLORS);
@@ -144,7 +152,7 @@ export function buildCalifornia() {
             if (h < from - 0.1 || h >= to - 0.1) continue;
             boxAt(side, color, u - 1.75, u + 1.75, h, h + 0.55, 0, 1.7);
             const [bx, bz] = [side.at(u - 1.6, 0), side.at(u + 1.6, 1.5)];
-            small(seedLit() ? 'balconyLit' : 'balcony', Math.min(bx[0], bz[0]), Math.max(bx[0], bz[0]), h + 0.55, h + FLOOR, Math.min(bx[1], bz[1]), Math.max(bx[1], bz[1]));
+            small(seedLit() ? `bay${f % 4}` : 'bayDark', Math.min(bx[0], bz[0]), Math.max(bx[0], bz[0]), h + 0.55, h + FLOOR, Math.min(bx[1], bz[1]), Math.max(bx[1], bz[1]));
           }
         });
       });

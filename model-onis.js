@@ -58,6 +58,7 @@ function longFacade(theme, yard, from, to, top) {
   const night = theme === 'night';
   return sheet(to - from, -1, top, (rect0, text0) => {
     const rect = (u, h, w, height, color) => rect0(u - from, h, w, height, color);
+    rect.light = (u, h, color) => rect0.light(u - from, h, color);
     const text = (value, u, h, size, color) => text0(value, u - from, h, size, color);
     const at = (s) => (yard ? W - s : s);
     const rnd = seeded(yard ? 2203 : 2111);

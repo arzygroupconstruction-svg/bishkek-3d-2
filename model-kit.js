@@ -1,7 +1,7 @@
 // Общие инструменты 3D-моделей: холсты фасадов, повторяемая «случайность».
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
-export const PX = 20; // точек текстуры на метр
+export const PX = Math.min(screen.width, screen.height) < 700 ? 12 : 24; // точек текстуры на метр; телефону хватает половины, памяти у него мало
 
 const LOGO = new Path2D(document.querySelector('#logo path').getAttribute('d'));
 
@@ -10,15 +10,89 @@ export function seeded(seed) {
   return () => (s = s * 48271 % 2147483647) / 2147483647;
 }
 
+// цвета стёкол во всех моделях: по ним холст узнаёт окно и рисует в нём комнату
+const LIT = new Set(['#fff1d0', '#ffe2a8', '#f6f7ff', '#ffd58f', '#ffe4b0', '#ffd798', '#fff1d4', '#e9efff', '#ffe3ae', '#ffd694', '#fff0cf', '#ffe9c0', '#ffe6b8', '#ffd9a0', '#fff0d2', '#f3d3a2']);
+const UNLIT = new Set(['#252d3f', '#2b3345', '#1a2536', '#232a3a', '#222a39', '#222b3b']);
+
+// комната за стеклом: x, y, w, h в точках холста
+function room(ctx, x, y, w, h, color, lit, rnd) {
+  const fill = (a, b, c, d, style) => { ctx.fillStyle = style; ctx.fillRect(x + a * w, y + b * h, c * w, d * h); };
+  const fade = (stops, x2 = 0, y2 = h) => { const g = ctx.createLinearGradient(x, y, x + x2, y + y2); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; };
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if (!lit) {
+    fill(0, 0, 1, 1, fade(['#3a4a68', '#1b2436', '#10151f']));
+    if (rnd() < 0.5) fill(rnd() < 0.5 ? 0 : 0.68, 0, 0.32, 1, 'rgba(150,165,195,0.16)'); // штора в тёмной комнате
+    ctx.restore(); return;
+  }
+  fill(0, 0, 1, 1, color);
+  fill(0, 0, 1, 1, fade(['rgba(60,30,8,0)', 'rgba(60,30,8,0.1)', 'rgba(50,24,8,0.42)']));
+  const shop = w > 2.1 * PX;
+  if (shop) { // витрина: полки, товар, ряд светильников
+    for (let a = 0.03; a < 0.95; a += 0.35 * PX / w * 2) {
+      const tall = 0.35 + rnd() * 0.3; fill(a, 1 - tall, 0.5 * PX / w, tall, 'rgba(45,26,14,0.55)');
+      for (let b = 1 - tall + 0.05; b < 0.95; b += 0.12) fill(a, b, 0.5 * PX / w, 0.03, 'rgba(255,214,150,0.5)');
+    }
+  } else {
+    fill(0, 0.7 + rnd() * 0.1, 0.25 + rnd() * 0.5, 0.3, 'rgba(50,28,16,0.6)'); // мебель
+    if (rnd() < 0.4) fill(0.55 + rnd() * 0.2, 0.32, 0.16, 0.2, 'rgba(70,45,30,0.45)'); // картина
+  }
+  const lamps = shop ? Math.round(w / PX / 1.2) : 1;
+  for (let i = 0; i < lamps; i++) {
+    const lx = x + w * (shop ? (i + 0.5) / lamps : 0.3 + rnd() * 0.4), ly = y + h * 0.13, r = Math.max(h * 0.55, 6), g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r);
+    g.addColorStop(0, 'rgba(255,255,248,1)'); g.addColorStop(0.12, 'rgba(255,246,220,0.6)'); g.addColorStop(1, 'rgba(255,236,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  }
+  if (!shop) {
+    const kind = rnd(), folds = (from, wide) => { for (let a = 0; a < wide; a += 2.4 / w) fill(from + a, 0, 2.6 / w, 1, `rgba(${rnd() < 0.5 ? '236,206,164' : '178,136,96'},0.62)`); };
+    if (kind < 0.55) { const k = 0.14 + rnd() * 0.16; folds(0, k); folds(1 - k, k); } // шторы по бокам
+    else if (kind < 0.7) fill(0, 0, 1, 0.3 + rnd() * 0.35, 'rgba(214,180,136,0.75)'); // рулонная штора
+    else if (kind < 0.82) folds(0, 1); // занавешено
+    if (rnd() < 0.25) fill(0, 0, 1, 1, 'rgba(38,20,10,0.38)'); // приглушённый свет
+  }
+  fill(0, 0, 1, 1, fade(['rgba(12,14,24,0.5)', 'rgba(12,14,24,0)', 'rgba(12,14,24,0)', 'rgba(12,14,24,0)', 'rgba(12,14,24,0)', 'rgba(12,14,24,0)'])); // тень от перемычки
+  ctx.restore();
+}
+
+// луч настенного светильника: мягкий конус, белая заготовка красится в нужный цвет
+const cones = {};
+function cone(color) {
+  if (cones[color]) return cones[color];
+  const canvas = document.createElement('canvas'), n = 96; canvas.width = canvas.height = n;
+  const ctx = canvas.getContext('2d'), image = ctx.createImageData(n, n), rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n, far = Math.hypot(dx * 0.5, dy), side = Math.abs(dx * 0.5) / (dy + 0.04);
+    const a = Math.max(0, 1 - far) ** 2 * Math.exp(-side * side * 4.5) * Math.min(1, 0.1 / (far * far + 0.05) + 0.35);
+    image.data.set([...rgb, 255 * Math.min(1, a)], (y * n + x) * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  return (cones[color] = canvas);
+}
+
 // холст фасада: координаты задаются в метрах (u слева направо, h от земли)
+let sheets = 0; // у каждого холста свои комнаты
 export function sheet(width, bottom, top, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * PX);
   canvas.height = Math.round((top - bottom) * PX);
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d'), more = seeded(++sheets * 7919);
+  const mask = document.createElement('canvas'); mask.width = Math.ceil(canvas.width / 2); mask.height = Math.ceil(canvas.height / 2); // где стекло: окна утоплены в стену
+  const glass = mask.getContext('2d'); glass.scale(mask.width / canvas.width, mask.height / canvas.height);
   const rect = (u, h, w, height, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(u * PX, (top - h - height) * PX, w * PX, height * PX);
+    const box = [u * PX, (top - h - height) * PX, w * PX, height * PX], lit = LIT.has(color);
+    if ((lit || UNLIT.has(color)) && w >= 0.45 && height >= 0.8) {
+      const parts = w > 2.1 && h >= 8 ? Math.round(w / 1.5) : 1; // широкое окно квартиры — несколько створок, внизу — витрина
+      for (let i = 0; i < parts; i++) room(ctx, box[0] + box[2] * i / parts, box[1], box[2] / parts, box[3], color, lit, more);
+      glass.fillStyle = '#fff'; glass.fillRect(...box); return;
+    }
+    ctx.fillStyle = color; ctx.fillRect(...box);
+    if (w > 0.4 && height > 0.4 && color.length === 7) { glass.fillStyle = '#000'; glass.fillRect(...box); }
+  };
+  rect.light = (u, h, color, reach = 3) => { // свет вверх и вниз по стене
+    const r = reach * PX, x = u * PX, y = (top - h) * PX;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y);
+    ctx.drawImage(cone(color), -r / 2, 0, r, r); ctx.scale(1, -1); ctx.drawImage(cone(color), -r / 2, 0, r, r);
+    ctx.restore();
+    ctx.fillStyle = '#14141a'; ctx.fillRect(x - 0.07 * PX, y - 0.16 * PX, 0.14 * PX, 0.32 * PX);
   };
   const text = (value, u, h, size, color, align = 'center') => {
     ctx.fillStyle = color;
@@ -38,6 +112,8 @@ export function sheet(width, bottom, top, draw) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  texture.userData.mask = new THREE.CanvasTexture(mask); texture.userData.mask.format = THREE.RedFormat; texture.userData.mask.anisotropy = 4;
+  texture.userData.size = new THREE.Vector2(width, top - bottom);
   return texture;
 }
 
@@ -52,11 +128,7 @@ export function pane(rect, c, night, rnd, u, h, w, height, share = 0.68) {
 
 // настенный светильник «вверх-вниз»
 export function sconce(rect, color, u, h) {
-  [[0.14, 0.5], [0.34, 0.95], [0.56, 1.45]].forEach(([w, reach], i) => {
-    const tint = color + ['cc', '66', '33'][i];
-    rect(u - w / 2, h, w, reach, tint);
-    rect(u - w / 2, h - reach, w, reach, tint);
-  });
+  rect.light(u, h, color);
 }
 
 // Заготовка модели: коробки, фасады, светящиеся линии. COLORS = { day: {...}, night: {...} }.
@@ -70,7 +142,10 @@ export function createKit(COLORS) {
   const shades = {};
   const shaded = (name) => (shades[name] ||= [0.82, 0.92, 1.1, 0.6, 0.9, 1].map((k) => {
     const material = basic();
-    themed.push((theme) => material.color.set(COLORS[theme][name]).multiplyScalar(k));
+    themed.push((theme) => {
+      const paint = COLORS[theme][name];
+      if (paint.isTexture) { material.map = paint; material.color.setScalar(k); } else material.color.set(paint).multiplyScalar(k);
+    });
     return material;
   }));
 

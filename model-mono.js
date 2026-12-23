@@ -36,11 +36,7 @@ function pane(rect, c, night, rnd, u, h, w, height) {
 }
 
 function sconce(rect, c, u, h) {
-  [[0.14, 0.5], [0.34, 0.95], [0.56, 1.45]].forEach(([w, reach], i) => {
-    const tint = c.sconce + ['cc', '66', '33'][i];
-    rect(u - w / 2, h, w, reach, tint);
-    rect(u - w / 2, h - reach, w, reach, tint);
-  });
+  rect.light(u, h, c.sconce);
 }
 
 // южный и северный фасады. u — метры слева направо для зрителя.
@@ -49,6 +45,7 @@ function whiteFacade(theme, south, from, to) {
   const night = theme === 'night';
   return sheet(to - from, -1, TOP, (rect0, text0) => {
     const rect = (u, h, w, height, color) => rect0(u - from, h, w, height, color);
+    rect.light = (u, h, color) => rect0.light(u - from, h, color);
     const text = (value, u, h, size, color) => text0(value, u - from, h, size, color);
     const rnd = seeded(south ? 411 : 977);
     rect(0, -1, W, TOP + 1, c.light);
