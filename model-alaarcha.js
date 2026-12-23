@@ -2,7 +2,7 @@
 // План — по генплану М1:500 (сетка координат в чертеже), фасады — по рендерам, высота — оценка по числу этажей.
 // Оси модели: -x — к ул. Садырбаева, +z — к ул. Магистральной.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { seeded, sheet, createKit, addYard } from './model-kit.js';
+import { seeded, sheet, createKit, createRounded, addYard } from './model-kit.js';
 
 const FLOOR = 3.3;
 const PODIUM = 8;      // два нижних этажа с витринами
@@ -34,69 +34,7 @@ export function buildAlaarcha() {
     return m;
   };
 
-  // контур дома со скруглёнными углами: точки и направление «наружу»
-  function outline(x1, x2, z1, z2) {
-    const points = [];
-    [[x2 - R, z1 + R, -90], [x2 - R, z2 - R, 0], [x1 + R, z2 - R, 90], [x1 + R, z1 + R, 180]].forEach(([cx, cz, from]) => {
-      for (let i = 0; i <= 6; i++) {
-        const a = (from + i * 15) * Math.PI / 180, nx = Math.cos(a), nz = Math.sin(a);
-        points.push([cx + nx * R, cz + nz * R, nx, nz]);
-      }
-    });
-    return points;
-  }
-
-  // пояс вдоль контура: от in до out метров от стены, по высоте y1..y2; грани светлее и темнее по сторонам света
-  function band(points, from, out, y1, y2, key, closed = true) {
-    const list = closed ? [...points, points[0]] : points, position = [], colors = [];
-    const push = (...corners) => [0, 1, 2, 0, 2, 3].forEach((i) => position.push(...corners[i]));
-    const tone = (k) => { for (let i = 0; i < 6; i++) colors.push(k, k, k); };
-    for (let i = 0; i < list.length - 1; i++) {
-      const [a, b] = [list[i], list[i + 1]];
-      const at = (p, d, y) => [p[0] + p[2] * d, y, p[1] + p[3] * d];
-      const nx = (a[2] + b[2]) / 2, nz = (a[3] + b[3]) / 2, k = 0.9 + nx * 0.1 + nz * 0.05;
-      push(at(a, out, y1), at(b, out, y1), at(b, out, y2), at(a, out, y2)); tone(k);
-      push(at(a, from, y1), at(b, from, y1), at(b, from, y2), at(a, from, y2)); tone(0.7);
-      push(at(a, from, y2), at(b, from, y2), at(b, out, y2), at(a, out, y2)); tone(1.12);
-      push(at(a, from, y1), at(b, from, y1), at(b, out, y1), at(a, out, y1)); tone(0.6);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    geometry.computeVertexNormals();
-    const m = basic({ side: THREE.DoubleSide, vertexColors: true });
-    themed.push((theme) => m.color.set(COLORS[theme][key]));
-    return add(new THREE.Mesh(geometry, m));
-  }
-
-  // остекление: по контуру натянута одна лента с рисунком окон
-  function skin(points, y1, y2, draw, number) {
-    const list = [...points, points[0]];
-    const length = [0];
-    for (let i = 1; i < list.length; i++) length.push(length[i - 1] + Math.hypot(list[i][0] - list[i - 1][0], list[i][1] - list[i - 1][1]));
-    // четыре стены с углами: каждая — свой холст, чтобы рисунок оставался чётким
-    for (let s = 0; s < 8; s++) {
-      const corner = s % 2 === 0, first = Math.floor(s / 2) * 7 + (corner ? 0 : 6), last = corner ? first + 6 : first + 1;
-      const w = length[last] - length[first], position = [], uv = [];
-      for (let i = first; i < last; i++) {
-        const [a, b] = [list[i], list[i + 1]], u1 = (length[i] - length[first]) / w, u2 = (length[i + 1] - length[first]) / w;
-        // вид снаружи: слева направо контур идёт в обратную сторону
-        [[b, y1, 1 - u2, 0], [a, y1, 1 - u1, 0], [a, y2, 1 - u1, 1], [b, y1, 1 - u2, 0], [a, y2, 1 - u1, 1], [b, y2, 1 - u2, 1]].forEach(([p, y, u, v]) => { position.push(p[0], y, p[1]); uv.push(u, v); });
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      geometry.computeVertexNormals();
-      const m = basic({ side: THREE.DoubleSide }), cache = {}, id = number + s * 13, middle = list[Math.floor((first + last) / 2)];
-      const shade = corner ? 1 : 0.94 + middle[2] * 0.06;
-      themed.push((theme) => {
-        m.map = cache[theme] ||= sheet(w, y1, y2, (rect) => draw(rect, COLORS[theme], theme === 'night', w, corner, seeded(id)));
-        m.color.setScalar(shade);
-        m.needsUpdate = true;
-      });
-      add(new THREE.Mesh(geometry, m));
-    }
-  }
+  const { outline, band, skin } = createRounded(kit, COLORS, R);
 
   const bays = (w) => Math.max(1, Math.round(w / 5.4));
   const upper = (floors) => (rect, c, night, w, corner, rnd) => {

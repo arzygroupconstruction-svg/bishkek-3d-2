@@ -1,0 +1,142 @@
+// 3D-модели двух жилых проектов на ул. Панфилова: 14 этажей у Московской и пара 17 + 20 этажей у Токтогула.
+// План — по генпланам М1:500, фасады — по рендерам, высота — оценка по числу этажей.
+// Оси моделей: -z — север; Панфилова идёт с востока от «Московской» и с запада от пары домов.
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+import { seeded, sheet, createKit, createRounded, eachSide, parkingRow, addYard } from './model-kit.js';
+
+const FLOOR = 3.3;
+const R = 2.8; // скругление углов
+
+const palette = (day, night) => ({
+  day: {
+    panel: '#343a45', glass: ['#8fa8ba', '#b6c4cd', '#6d8397', '#d8d4c8'], shade: '#33404f', frame: '#22262e', roof: '#5a5f67', unit: '#2f343c', paving: '#b9b3aa', road: '#74777d', stripe: '#ebe9dd',
+    lawn: '#5f8748', red: '#b5523f', sand: '#ddd3bf', blue: '#4a94c4', yellow: '#e2b13c', pole: '#3b3f46', umbrella: '#f4f1ea', led: '#f0cf9c', sign: '#fffaf0', car1: '#e8e8e6', car2: '#33373e', car3: '#8d2f2b', car4: '#3d5f86', ...day,
+  },
+  night: {
+    panel: '#181c26', glass: ['#ffe4b0', '#ffd798', '#fff1d4', '#e9efff'], shade: '#222b3b', frame: '#0f1218', roof: '#24272f', unit: '#101218', paving: '#2e2d32', road: '#1f2128', stripe: '#77756c',
+    lawn: '#1e2c21', red: '#5c2a22', sand: '#4d4940', blue: '#22405f', yellow: '#7a6226', pole: '#15161b', umbrella: '#8b8578', led: '#ffcf8c', sign: '#fff3d8', car1: '#6d6f74', car2: '#15171c', car3: '#431a19', car4: '#1d2c40', ...night,
+  },
+});
+const CLAY = palette({ wall: '#a9543f', wallLight: '#c06a52', wallDark: '#7c3a2c' }, { wall: '#8c3f2f', wallLight: '#a85440', wallDark: '#4d211a' });
+const BRONZE = palette({ wall: '#b87546', wallLight: '#d29a68', wallDark: '#87502e' }, { wall: '#94552f', wallLight: '#b87a4c', wallDark: '#55301c' });
+
+const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step + 0.001) + 1 }, (_, i) => from + i * step);
+
+// podium — высота двух нижних этажей; belt — поясов через сколько этажей; crown — высота открытого венца
+function setup(COLORS, { podium, bay, pier, belt, crown, wide }) {
+  const kit = createKit(COLORS), { themed, basic, add, small } = kit, { outline, band, skin } = createRounded(kit, COLORS, R);
+  let seed = 5300;
+  const bays = (w) => Math.max(1, Math.round(w / bay));
+
+  const upper = (floors) => (rect, c, night, w, corner, rnd) => {
+    const n = corner ? 3 : bays(w), step = w / n;
+    rect(0, podium, w, floors * FLOOR, c.panel);
+    for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) {
+      const u = i * step + (corner ? 0.05 : pier / 2), open = step - (corner ? 0.1 : pier), h = podium + f * FLOOR, color = () => (!night || rnd() < 0.62 ? c.glass[Math.floor(rnd() * 4)] : c.shade);
+      rect(u, h, open, FLOOR, c.frame);
+      if (corner) rect(u, h + 0.8, open, FLOOR - 0.9, color());
+      else { rect(u + 0.05, h + 0.75, open * 0.6 - 0.08, FLOOR - 0.85, color()); rect(u + open * 0.6 + 0.03, h + 0.75, open * 0.4 - 0.08, FLOOR - 0.85, c.shade); }
+      rect(u + 0.05, h + 0.08, open - 0.1, 0.6, c.panel);
+    }
+  };
+  const shops = (rect, c, night, w, corner, rnd) => {
+    const n = corner ? 1 : Math.max(1, Math.round(bays(w) / wide)), step = w / n, side = corner ? 0.2 : 0.75;
+    rect(0, 0, w, podium, c.wallDark);
+    for (let i = 0; i < n; i++) {
+      rect(i * step + side, 0.2, step - side * 2, podium - 1.1, c.frame);
+      rect(i * step + side + 0.1, 0.25, step - side * 2 - 0.2, podium * 0.45, c.glass[Math.floor(rnd() * 3)]);
+      rect(i * step + side + 0.1, podium * 0.45 + 0.9, step - side * 2 - 0.2, podium * 0.55 - 2.1, c.glass[Math.floor(rnd() * 3)]);
+    }
+  };
+
+  function house(x1, x2, z1, z2, floors) {
+    const points = outline(x1, x2, z1, z2), roof = podium + (floors - 2) * FLOOR, top = roof + crown;
+    skin(points, 0, podium, shops, seed += 200);
+    skin(points, podium, roof, upper(floors - 2), seed += 200);
+    range(podium, roof - FLOOR, belt * FLOOR).forEach((h, i) => { band(points, -0.2, i ? 0.6 : 1, h - 0.45, h + 0.45, 'wall'); band(points, 0.4, i ? 0.55 : 0.9, h - 0.55, h - 0.45, 'led'); });
+    band(points, -0.4, 0.6, top - 0.9, top, 'wall');
+    eachSide(small, [x1, x2, z1, z2], R, bay, (box, u, i, n) => {
+      box('wall', u - pier / 2, u + pier / 2, podium, top - 0.05, 0, 0.5);
+      box('wall', u - pier / 2, u + pier / 2, roof, top - 0.05, -0.35, 0);
+      if (i % wide === 0 || i === n) box('wall', u - 0.7, u + 0.7, 0, podium - 0.4, 0, 0.75);
+    });
+    small('roof', x1 + 0.4, x2 - 0.4, roof, roof + 0.3, z1 + 1, z2 - 1); small('roof', x1 + 1, x2 - 1, roof, roof + 0.31, z1 + 0.4, z2 - 0.4);
+    small('unit', (x1 + x2) / 2 - 3, (x1 + x2) / 2 + 3, roof + 0.3, roof + 2.4, (z1 + z2) / 2 - 4, (z1 + z2) / 2 + 4);
+    return { roof, top };
+  }
+
+  const material = (key) => { const m = basic(); themed.push((theme) => m.color.set(COLORS[theme][key])); return m; };
+  const ground = (color, x1, x2, z1, z2, y) => { const plane = add(new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1).rotateX(-Math.PI / 2), material(color))); plane.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); };
+  const lawns = (list) => list.forEach(([x1, x2, z1, z2]) => small('lawn', x1, x2, 0.1, 0.4, z1, z2));
+  const sign = (x, y, z, turn) => {
+    const m = basic(), cache = {};
+    themed.push((theme) => { m.map = cache[theme] ||= sheet(6, 0, 2.6, (rect, text) => { rect(0, 0, 6, 2.6, COLORS[theme].wallDark); text('ARZY', 3, 1.55, 1.8, COLORS[theme].sign); }); m.needsUpdate = true; });
+    const mesh = add(new THREE.Mesh(new THREE.PlaneGeometry(6, 2.6), m)); mesh.position.set(x, y, z); mesh.rotation.y = turn;
+  };
+  const cafe = (spots) => {
+    const cloth = add(new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 0.7, 8), material('umbrella'), spots.length));
+    spots.forEach(([x, z], i) => { cloth.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2.8, z)); small('pole', x - 0.05, x + 0.05, 0.1, 2.6, z - 0.05, z + 0.05); });
+  };
+  // детская площадка: цветные круги, качели
+  const play = (x, z1, z2) => range(z1, z2, 6).forEach((z, i) => {
+    const disk = add(new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.06, 24), material(['yellow', 'blue', 'sand'][i % 3]))); disk.position.set(x, 0.2, z);
+    [0, 2.6].forEach((d) => small('yellow', x - 1.4 + d, x - 1.2 + d, 0.16, 2.2, z + 2.6, z + 2.8)); small('yellow', x - 1.4, x + 1.4, 2.1, 2.25, z + 2.6, z + 2.8);
+  });
+  return { ...kit, house, ground, lawns, sign, cafe, play, range };
+}
+
+export function buildMoskovskaya() {
+  const m = setup(CLAY, { podium: 8.2, bay: 2.85, pier: 0.95, belt: 2, crown: 3.4, wide: 2 }), { small } = m;
+  const { top } = m.house(-10.5, 10.5, -18, 18, 14);
+  // вывески у северо-восточного угла: на Панфилова и на Московскую
+  m.sign(11.2, top - 1.3, -11.5, Math.PI / 2); m.sign(4, top - 1.3, -18.7, Math.PI);
+
+  m.ground('paving', -33, 16, -23.5, 26, 0.1);
+  m.ground('road', -22, -14.5, -30, 25, 0.13); m.ground('road', -22, 16, 19.8, 25, 0.13);
+  small('red', -32.5, -23, 0.1, 0.16, -19, 30);
+  m.lawns([[-14, 10, -29, -24], [16.6, 24.4, -24, 19], [-14, -11.6, 3, 18], [-14, -11.6, -18, -8]]);
+  // вход со двора и навес над въездом
+  small('wall', -14.2, -10.5, 0.1, 4, -6, 1); small('wallLight', -14.6, -10.5, 4, 4.4, -6.4, 1.4);
+  m.range(-18, -8, 2).forEach((z) => small('wallLight', -32, -23.6, 3, 3.2, z, z + 0.6)); [-32, -23.8].forEach((x) => [-18, -13, -7.6].forEach((z) => small('pole', x, x + 0.2, 0.1, 3, z, z + 0.2)));
+  m.play(-27.5, 0, 24);
+  m.cafe([[14, -14], [14, -7], [14, 0], [14, 7], [-6, -21.4], [0, -21.4], [6, -21.4]]);
+  addYard(m, {
+    benches: [[-24, 4, 0], [-24, 14, 0]], lamps: [[-13.5, -21], [15.4, -20], [15.4, 3], [15.4, 18], [-23, -4], [-23, 18]],
+    conifers: [[-12.8, 6], [-12.8, 15]], shrubs: [[-12.8, -15], [-12.8, -10], [-12.8, 10], [-8, -26], [2, -27], [19, -10], [20, 6]],
+    trees: [...m.range(-22, 18, 8).flatMap((z, i) => [[18.4, z], [22.6, z + 3 + i % 2]]), [-12, -26.5], [-5, -26.5], [4, -26.5], [9, -26], [-31.8, 31], [-26, 31]],
+  });
+  return m.finish();
+}
+
+export function buildPanfilova() {
+  const m = setup(BRONZE, { podium: 9, bay: 3.1, pier: 1.15, belt: 4, crown: 4.4, wide: 1 }), { small, add, themed, basic } = m, flares = [];
+  const pair = [[-13.6, 7.4, -46.3, -17.5, 17], [-13.8, 7.2, -0.1, 55.9, 20]].map((box) => {
+    const [x1, x2, z1, z2] = box;
+    // пилоны внизу расширяются
+    eachSide((name, a, b, y1, y2, c, d) => flares.push([(a + b) / 2, (c + d) / 2]), box, R, 3.1, (put, u) => put('', u, u, 0, 0, 0.35, 0.35));
+    small('wallLight', x1 - 0.9, x2 + 0.9, 8.5, 9.4, z1 + 2, z2 - 2);
+    return m.house(x1, x2, z1, z2, box[4]);
+  });
+  const bronze = basic(); themed.push((theme) => bronze.color.set(BRONZE[theme].wallLight));
+  const flare = add(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.82, 1.45, 5.6, 4).rotateY(Math.PI / 4), bronze, flares.length));
+  flares.forEach(([x, z], i) => flare.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 12.2, z)));
+  m.sign(-14.5, pair[0].top - 1.5, -42, -Math.PI / 2); m.sign(-14.7, pair[1].top - 1.5, 5, -Math.PI / 2); m.sign(3, pair[1].top - 1.5, 56.8, 0);
+
+  m.ground('paving', -24.3, 36, -56, 63, 0.08);
+  m.ground('road', 15.5, 22, -47, 63, 0.12); m.ground('road', -24.3, 32, -10, -2.4, 0.13); m.ground('road', -24.3, 22, 58.2, 63, 0.13);
+  m.lawns([[-31.4, -24.4, -56, -34], [-31.4, -24.4, -29, -11], [-31.4, -24.4, -2, 12], [-31.4, -24.4, 17, 39], [-31.4, -24.4, 44, 57], [-13.6, 14, -55, -48.6],
+    [9.4, 14, -46, -33], [9.4, 14, -28, -11.4], [-13.6, 9.4, -15.4, -11.4], [9.4, 13, 1, 12], [9.4, 13, 17, 39], [9.4, 13, 44, 56]]);
+  const rnd = seeded(616);
+  parkingRow(small, rnd, 22.1, -46, -15.5); parkingRow(small, rnd, 22.1, 32, 62);
+  // двухуровневая детская площадка, площадки вдоль восточной границы, въезд в паркинг
+  small('sand', 27.4, 36.5, 0.1, 0.16, -46, -7); small('wallLight', 27.6, 36.4, 3.4, 3.7, -45, -30); m.range(-45, -31, 4.6).forEach((z) => [27.8, 36].forEach((x) => small('pole', x, x + 0.2, 0.1, 3.4, z, z + 0.2)));
+  m.play(32, -26, -12); small('sand', 27.4, 32, 0.1, 0.16, 32, 63); m.play(29.8, 35, 58);
+  small('unit', 24.6, 30.6, 0.1, 0.2, 0, 31); [24.4, 30.6].forEach((x) => small('wall', x, x + 0.3, 0.1, 1.3, 0, 31)); small('wall', 24.4, 30.9, 0.1, 3.4, 27, 31);
+  m.cafe([...m.range(-42, -21, 7), ...m.range(5, 54, 8)].map((z) => [-17.2, z]));
+  addYard(m, {
+    benches: [[-20.5, -36, 0], [-20.5, 14, 0], [-20.5, 40, 0]], lamps: [...m.range(-50, 54, 17).map((z) => [-23.4, z]), [14.6, -40], [14.6, -14], [14.6, 14], [14.6, 42]],
+    conifers: [[11.5, -44], [11.5, -14], [11.2, 26], [11.2, 52]], shrubs: [[11.5, -37], [11.5, -24], [-6, -13.4], [2, -13.4], [11.2, 4], [11.2, 20], [11.2, 34], [11.2, 47], [-27, -20], [-27, 4], [-27, 30]],
+    trees: [...m.range(-54, 54, 9).flatMap((z, i) => (z > -11 && z < -2 ? [] : [[-29.4 + (i % 2) * 2.4, z]])), [-19, -31], [-19, -12.5], [-19, 1], [-18.6, 23], [-18.4, 49], [-10, -51.5], [-2, -52], [7, -51.5], [11.5, -30.5], [11.4, 9], [11.2, 37]],
+  });
+  return m.finish();
+}
