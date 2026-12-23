@@ -20,9 +20,10 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 /* выноски */
 #tags, #tags * { touch-action: none; }
 #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.tag { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .4s; }
+/* свой слой у каждой выноски: иначе при движении карты браузер оставляет оранжевые следы от квадратиков */
+.tag { position: absolute; left: 0; top: 0; will-change: transform; opacity: 0; transition: opacity .4s; }
 .tag.on { opacity: 1; }
-.tag i { position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; border: 1.5px solid var(--hot); background: #02060d; }
+.tag i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border: 1.5px solid var(--hot); background: #02060d; }
 .tag svg { position: absolute; left: -200px; top: -500px; width: 400px; height: 500px; overflow: visible; }
 .tag polyline { fill: none; stroke: var(--glow); stroke-width: 1; opacity: .75; }
 .tag span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 12px/18px Unbounded, sans-serif; padding: 4px 2px; text-shadow: 0 0 8px #02060d, 0 0 3px #02060d, 0 0 16px #02060d; }
