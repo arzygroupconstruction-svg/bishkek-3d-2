@@ -15,10 +15,12 @@ const FADE = `
   float shore(vec2 p) { return 1.0 - smoothstep(8200.0, 11500.0, length(p)); } // к окраине город растворяется
 `;
 const GHOST = `
+  // соседний проект у GREY большой: меняется целиком, иначе граница круга режет его дома пополам
+  float whole() { return uFocus.w * step(distance(modelMatrix[3].xz, uFocus.xy), 600.0); }
   // силуэт перед выбранным домом слабее, чем позади него
-  float ghost(vec2 p, float far) {
+  float ghost(float gone, vec2 p, float far) {
     float middle = (projectionMatrix * viewMatrix * vec4(uFocus.x, 20.0, uFocus.y, 1.0)).w;
-    return flat_(p) * mix(0.35, 1.0, smoothstep(-uFocus.z * 0.7, 0.0, far - middle)) * smoothstep(20.0, 140.0, far) * shore(p);
+    return gone * mix(0.35, 1.0, smoothstep(-uFocus.z * 0.7, 0.0, far - middle)) * smoothstep(20.0, 140.0, far) * shore(p);
   }
 `;
 const HAZE = `
@@ -38,7 +40,7 @@ const HOUSE_VERTEX = `
     vec4 p = projectionMatrix * modelViewMatrix * vec4(at.x, y * h * k, at.y, 1.0);
     vFar = p.w;
     #ifdef GHOST
-      vStage = ghost(at, p.w); if (vStage < 0.004) k = 0.0;
+      vStage = ghost(vStage, at, p.w); if (vStage < 0.004) k = 0.0;
     #endif
     return k < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : p;
   }`;
@@ -320,12 +322,12 @@ export async function buildCity() {
 
 // тот же соседний проект, когда выбран GREY: только рёбра
 const outline = () => material({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: `varying float vA; void main() { vec4 p = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * p; vA = ghost(p.xz, gl_Position.w); }`,
+  vertexShader: `varying float vA; void main() { vec4 p = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * p; vA = ghost(whole(), p.xz, gl_Position.w); }`,
   fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(vec3(0.035, 0.15, 0.26) * vA, 1.0); }' });
 
 // соседний проект у GREY — готовая форма, краски города
 const silhouette = () => material({ side: THREE.DoubleSide,
-  vertexShader: `attribute float aTone; attribute vec3 aWin; varying float vTone, vFar; varying vec3 vWin; varying vec2 vPlace;
-    void main() { vTone = aTone; vWin = aWin; vec4 p = modelMatrix * vec4(position, 1.0); vPlace = p.xz; p.y *= ease((uGrow - 0.5) / 0.3) * (1.0 - flat_(p.xz) * 0.985); gl_Position = projectionMatrix * viewMatrix * p; vFar = gl_Position.w; }`,
-  fragmentShader: `varying float vTone, vFar; varying vec3 vWin; varying vec2 vPlace;
-    void main() { if (flat_(vPlace) > 0.97) discard; vec3 c = mix(vec3(0.004, 0.016, 0.036), vec3(0.03, 0.13, 0.25), smoothstep(0.72, 1.0, vTone)); gl_FragColor = vec4(haze(c * mix(1.0, 0.2, uFocus.w), vFar), 1.0); }` });
+  vertexShader: `attribute float aTone; attribute vec3 aWin; varying float vTone, vFar, vGone; varying vec3 vWin;
+    void main() { vTone = aTone; vWin = aWin; vGone = whole(); vec4 p = modelMatrix * vec4(position, 1.0); p.y *= ease((uGrow - 0.5) / 0.3) * (1.0 - vGone * 0.985); gl_Position = projectionMatrix * viewMatrix * p; vFar = gl_Position.w; }`,
+  fragmentShader: `varying float vTone, vFar, vGone; varying vec3 vWin;
+    void main() { if (vGone > 0.97) discard; vec3 c = mix(vec3(0.004, 0.016, 0.036), vec3(0.03, 0.13, 0.25), smoothstep(0.72, 1.0, vTone)); gl_FragColor = vec4(haze(c * mix(1.0, 0.2, uFocus.w), vFar), 1.0); }` });
