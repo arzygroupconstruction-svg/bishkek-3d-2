@@ -65,6 +65,8 @@ cells.forEach(([X, Y], n) => {
 chunks.push({ boxes: [], polys: plan.flatMap((p) => { return [p.h * 10, p.rings.length, ...p.rings.flatMap((r) => [r.length, ...r.flatMap(([x, z]) => [round(x), round(z)])])]; }) });
 win.PLAN_ROADS.forEach(([kind, , pts]) => kind !== 'median' && roads.push([{ avenue: 2, ring: 2, mid: 1 }[kind] || 0, pts.map((c) => M(...c))]));
 
+win.PLAN_MAIN.forEach((pts) => roads.push([2, pts.map((c) => M(...c))]));
+
 // рельеф: сетка высот от города до снежных вершин
 const G = { west: 74.12, east: 75.09, north: 43.0, south: 42.4, nx: 560, nz: 470 }, Z = 11, n11 = 2 ** Z, dem = new Map(), want = [];
 for (let y = Math.floor(ty(G.north, n11)); y <= Math.floor(ty(G.south, n11)); y++) for (let x = Math.floor(tx(G.west, n11)); x <= Math.floor(tx(G.east, n11)); x++) want.push([x, y]);
