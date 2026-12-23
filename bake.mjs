@@ -27,7 +27,7 @@ const [x1, x2, y1, y2] = [Math.floor(tx(74.46)), Math.floor(tx(74.75)), Math.flo
 const url = JSON.parse(await get('https://tiles.openfreemap.org/planet')).tiles[0];
 const cells = []; for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) cells.push([x, y]);
 const raw = await pool(cells, 16, ([x, y]) => get(url.replace('{z}', 14).replace('{x}', x).replace('{y}', y)));
-const chunks = [], roads = [], trees = [], water = [], names = {}, local = {};
+const chunks = [], roads = [], trees = [], water = [], names = {}, local = {}, bright = [];
 const round = (v) => Math.round(v * 2); // шаг 0,5 м
 cells.forEach(([X, Y], n) => {
   const chunk = { boxes: [], polys: [] }; if (!raw[n]) return;
@@ -53,8 +53,8 @@ cells.forEach(([X, Y], n) => {
     }); });
   const KIND = { motorway: 2, trunk: 2, primary: 2, secondary: 1, tertiary: 1, minor: 0 };
   each('transportation', (f) => { const c = KIND[f.properties.class]; if (c === undefined || f.type !== 2) return; geo(f).flatMap(clipLine).forEach((l) => { l = simplify(l.map(m), 1); if (l[0][1] < SOUTH) roads.push([c, l]); }); });
-  each('transportation_name', (f) => { const c = KIND[f.properties.class], name = f.properties['name:ru'] || f.properties.name; if (c === undefined || !name || f.type !== 2) return;
-    geo(f).flatMap(clipLine).forEach((l) => { l = l.map(m); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); const one = [L, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), c]; if (L > 60 && c) (names[name] ||= []).push(one); if (L > 25) (local[name] ||= []).push(one); } }); });
+  each('transportation_name', (f) => { const name = f.properties['name:ru'] || f.properties.name, own = /Садырбаев/.test(name), c = own ? 2 : KIND[f.properties.class]; if (c === undefined || !name || f.type !== 2) return;
+    geo(f).flatMap(clipLine).forEach((l) => { l = l.map(m); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]]; if (own) bright.push([a, b]); const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const one = [L, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), c]; if (L > 60 && c) (names[name] ||= []).push(one); if (L > 25) (local[name] ||= []).push(one); } }); });
   const fill = (f, one) => geo(f).forEach((r) => { r = clipRing(open(r)); if (r && area(r) > 0) one(r.map(m)); });
   const plant = (f) => fill(f, (r) => { const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]), [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; for (let i = Math.round((b - a) * (d - c) / 260); i-- > 0;) { const x = a + rnd() * (b - a), z = c + rnd() * (d - c); if (z < SOUTH && inside(x, z, r) && !gone.some((g) => inside(x, z, g))) trees.push(round(x), round(z)); } });
   each('park', plant); each('landcover', (f) => ['wood', 'grass'].includes(f.properties.class) && plant(f));
@@ -63,6 +63,13 @@ cells.forEach(([X, Y], n) => {
   each('water', (f) => fill(f, (r) => { r = simplify([...r, r[0]], 2).slice(0, -1); if (r.length > 2 && r[0][1] < SOUTH) water.push(r.length, ...r.flatMap(([x, z]) => [round(x), round(z)])); }));
   chunks.push(chunk);
 });
+// Садырбаева (RED TOWN, CALIFORNIA, Ала-Арча) рисуем как главную: в слое дорог нет названий, поэтому ищем её отрезки по линии с подписью
+const isBright = ([x1, z1], [x2, z2]) => { const x = (x1 + x2) / 2, z = (z1 + z2) / 2; return bright.some(([a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, along = ((x - a[0]) * dx + (z - a[1]) * dz) / L; return along > -5 && along < L + 5 && Math.abs((x - a[0]) * dz - (z - a[1]) * dx) / L < 5 && Math.abs((x2 - x1) * dz - (z2 - z1) * dx) < 0.35 * L * Math.hypot(x2 - x1, z2 - z1); }); };
+roads.splice(0, Infinity, ...roads.flatMap(([c, l]) => {
+  if (c > 1) return [[c, l]];
+  const runs = []; for (let i = 1; i < l.length; i++) { const k = isBright(l[i - 1], l[i]) ? 2 : c; runs.at(-1)?.[0] === k ? runs.at(-1)[1].push(l[i]) : runs.push([k, [l[i - 1], l[i]]]); }
+  return runs;
+}));
 // квартал и дороги у GREY по плану застройки
 chunks.push({ boxes: [], polys: plan.flatMap((p) => { return [p.h * 10, p.rings.length, ...p.rings.flatMap((r) => [r.length, ...r.flatMap(([x, z]) => [round(x), round(z)])])]; }) });
 win.PLAN_ROADS.forEach(([kind, , pts]) => kind !== 'median' && roads.push([{ avenue: 2, ring: 2, mid: 1 }[kind] || 0, pts.map((c) => M(...c))]));
