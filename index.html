@@ -4,98 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Проекты ARZY Group</title>
-  <meta name="description" content="3D-карта Бишкека: объекты ARZY Group и что есть рядом с ними">
-  <meta property="og:title" content="Проекты ARZY Group">
-  <meta property="og:description" content="3D-карта Бишкека: объекты ARZY Group и что есть рядом с ними">
-  <meta property="og:type" content="website">
-  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
-  <link rel="preconnect" href="https://s3.amazonaws.com" crossorigin>
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=51fa0ce9">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Unbounded:wght@300;400&display=swap">
+  <link rel="stylesheet" href="style.css?v=6f0a3049">
 </head>
 <body>
-  <div id="map"></div>
-
-  <aside class="panel">
-    <header>
+  <canvas id="scene" aria-label="Объёмная модель Бишкека с проектами ARZY Group"></canvas>
+  <div id="tags"></div>
+  <header>
+    <button id="logo-home" aria-label="Показать весь город">
       <!-- этот же контур рисуют вывески на домах (model-kit.js) -->
       <svg id="logo" viewBox="0 0 614.4 224.03" aria-hidden="true"><path d="M230.39,99.56v74.5h-37.75V0h68.38c0.43,0,0.79,0,1.22,0.03c35.07,0.51,63.68,27.26,63.68,59.64 c0,26.02-14.7,45.64-39.52,53.06l33.43,39.13l77.69-114.09h-66.07V0h138.36l-0.02,0.03h3.02l55.55,63.54l41.06-63.54h44.98 L501.9,174.05h-44.98l50.1-77.51l-58.36-66.78l-72.42,106.41h68.85v37.77l-155.58,0.1L230.39,99.56z M261.02,81.54 c14.96,0,27.13-9.81,27.13-21.87c0-12.07-12.17-21.9-27.13-21.9h-30.61v43.77H261.02z M131.83,174.06 131.83,117.36 90.89,117.36 47.54,174.06 0,174.06 72.22,79.59 131.83,79.59 131.83,0.02 169.6,0.02 169.6,174.06z M568.55,158.08c0-2.45-2.15-3.54-4.74-3.54h-4.27v10.8h1.59v-3.63h2.68c0.21,0,0.39,0,0.6-0.02 l1.89,3.65h1.93l-2.13-3.99C567.56,160.87,568.55,159.81,568.55,158.08z M563.82,160.14h-2.68v-4.03h2.68 c2.06,0,3.15,0.45,3.15,1.97C566.96,159.71,565.88,160.14,563.82,160.14z M563.54,150.82c-5,0-9.06,4.06-9.06,9.06c0,4.42,3.18,8.13,7.36,8.91c0.56,0.11,1.12,0.17,1.7,0.17 s1.14-0.06,1.7-0.17c4.19-0.79,7.38-4.49,7.38-8.91C572.62,154.88,568.53,150.82,563.54,150.82z M563.54,167.93 c-4.44,0-8.05-3.61-8.05-8.05s3.61-8.05,8.05-8.05s8.05,3.61,8.05,8.05S567.97,167.93,563.54,167.93z M217.39,203.91h-18.75v15.39h18.75v-5.24h-9.79v-4.38h15.68v8.51c0,2.26-0.44,3.79-1.32,4.61 c-0.88,0.82-2.58,1.22-5.08,1.22h-17.84c-2.5,0-4.2-0.41-5.08-1.22c-0.88-0.82-1.32-2.35-1.32-4.61v-13 c0-2.24,0.44-3.76,1.32-4.58c0.88-0.82,2.57-1.22,5.08-1.22h17.84c2.48,0,4.17,0.4,5.06,1.2c0.89,0.8,1.34,2.24,1.34,4.32v0.65 l-5.89,1V203.91z M291.82,224.03v-24.64h22.19c2.03,0,3.5,0.38,4.41,1.12c0.91,0.75,1.37,1.97,1.37,3.66v5.8 c0,1.67-0.46,2.87-1.37,3.61c-0.91,0.74-2.38,1.11-4.41,1.11h-3.39l11.72,9.33h-8.62l-10.33-9.33h-5.66v9.33H291.82z M311.46,203.63h-13.71v6.83h13.71c1.04,0,1.76-0.15,2.15-0.45c0.39-0.3,0.58-0.82,0.58-1.54v-2.85c0-0.72-0.2-1.23-0.58-1.54 C313.22,203.78,312.5,203.63,311.46,203.63z M387.37,205.19c0-2.24,0.44-3.76,1.31-4.58s2.57-1.22,5.09-1.22h19.06c2.54,0,4.24,0.41,5.11,1.22 s1.29,2.34,1.29,4.58v13c0,2.26-0.44,3.79-1.32,4.61c-0.88,0.82-2.57,1.22-5.08,1.22h-19.06c-2.52,0-4.22-0.41-5.09-1.22 s-1.31-2.35-1.31-4.61V205.19z M393.37,219.31h19.86v-15.39h-19.86V219.31z M493.87,199.39v20.03h17.16v-20.03h6.06v18.81c0,2.24-0.45,3.77-1.35,4.6c-0.9,0.82-2.61,1.24-5.14,1.24 h-16.3c-2.5,0-4.2-0.41-5.08-1.22c-0.88-0.82-1.32-2.35-1.32-4.61v-18.81H493.87z M586.31,224.03v-24.64h22.19c2.05,0,3.52,0.38,4.42,1.12c0.9,0.75,1.35,1.97,1.35,3.66v5.46 c0,1.69-0.46,2.91-1.37,3.66c-0.91,0.75-2.38,1.12-4.41,1.12h-16.28v9.62H586.31z M605.94,203.63h-13.71v6.54h13.71 c1.04,0,1.76-0.15,2.15-0.45c0.39-0.3,0.58-0.82,0.58-1.54v-2.56c0-0.72-0.2-1.23-0.58-1.54 C607.7,203.78,606.98,203.63,605.94,203.63z"/></svg>
-      <h1>Проекты ARZY Group</h1>
-    </header>
-    <ul id="list"></ul>
-  </aside>
-
-  <div class="theme" role="group" aria-label="Освещение">
-    <button data-set-theme="day" aria-label="День" title="День"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg></button>
-    <button data-set-theme="night" aria-label="Ночь" title="Ночь"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
-    <hr>
-    <button id="labels" aria-pressed="false" aria-label="Скрыть подписи карты" title="Скрыть подписи карты"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 8 6l5 12M4.8 14h6.4M15 12.5c.5-1 1.4-1.5 2.5-1.5 1.6 0 2.5 1 2.5 2.6V18m0-3.2c-3.2 0-5 .5-5 1.9 0 .9.8 1.5 2 1.5 1.6 0 3-.9 3-2.4"/><path class="off" d="M4 4l16 16"/></svg></button>
-    <button id="names" aria-pressed="false" aria-label="Скрыть названия объектов" title="Скрыть названия объектов"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="8" rx="4"/><path d="M12 13v6.5"/><path class="off" d="M4 4l16 16"/></svg></button>
-    <button id="clean" aria-label="Оставить только карту" title="Оставить только карту"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/><path d="M4 4l16 16"/></svg></button>
-  </div>
-
-  <div class="dock">
-  <nav class="views">
-    <button data-view="overview">Обзор</button>
-    <button data-view="center">Центр</button>
-    <button data-view="mountains">Горы</button>
-    <button id="rotate" aria-pressed="false" aria-label="Вращение" title="Вращение"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3.5v4h-4"/></svg></button>
-  </nav>
-  <div class="play" id="play" role="group" aria-label="Живой город">
-    <button id="season" aria-pressed="false" aria-label="Зима" title="Зима"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.800M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500M4 11l3.300-1.200L6.600 6.300M20 13l-3.300 1.200.7 3.500M20 11l-3.300-1.200.7-3.500M4 13l3.300 1.200-.7 3.500"/></svg></button>
-    <button id="grow" title="Показать, как растёт город">Рост</button>
-    <button id="tour" aria-expanded="false" aria-controls="tours" title="Облёт всех объектов">Тур</button>
-  </div>
-  </div>
-
-  <button class="unclean" id="unclean" aria-label="Вернуть кнопки" title="Вернуть кнопки" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/></svg></button>
-
-  <!-- выбор тура -->
-  <div class="tours" id="tours" role="dialog" aria-label="Тур" hidden>
-    <button class="tour-kind" id="tour-fast"><b>Быстрый тур</b><small id="tour-fast-note"></small></button>
-    <button class="tour-kind" id="tour-full"><b>Подробный тур</b><small id="tour-full-note"></small></button>
-    <label class="switch"><span><b>Без надписей</b><small>Только город и здания</small></span><input type="checkbox" id="tour-clean"><i></i></label>
-    <label class="switch" id="record-row"><span><b>Записать видео</b><small>Файл сам скачается в конце тура</small></span><input type="checkbox" id="tour-record"><i></i></label>
-  </div>
-
-  <article class="card" id="card" hidden></article>
-
-  <!-- прогулка: вид от первого лица вокруг здания -->
-  <div class="walk-fade" id="walk-fade"></div>
-  <div class="walk" id="walk" hidden>
-    <div class="walk-look" id="walk-look"></div>
-    <div class="walk-bar"><span><i></i><b id="walk-name"></b>Прогулка</span><button id="walk-exit">Выйти</button></div>
-    <p class="walk-hint" id="walk-hint"></p>
-    <div class="walk-joy" id="walk-joy" aria-label="Джойстик"><i></i></div>
-  </div>
-  <!-- показ: рост города и тур -->
-  <div class="show" id="show" hidden>
-    <div class="show-count" id="show-count" hidden><b id="show-number">0</b><small>домов на карте</small></div>
-    <button class="show-stop" id="show-stop"><i class="dot"></i><span id="show-stop-text">Стоп</span></button>
-    <div class="show-caption" id="show-caption"><b id="show-title"></b><small id="show-text"></small></div>
-  </div>
-  <!-- видео готово -->
-  <div class="saved" id="saved" role="status" hidden>
-    <div><b>Видео готово</b><small id="saved-text"></small></div>
-    <a id="saved-again">Скачать ещё раз</a>
-    <button id="saved-close" aria-label="Закрыть">×</button>
-  </div>
-  <div class="status" id="status">Загружаем город…</div>
-
-  <script type="importmap">{"imports": {"./hologram.js": "./hologram.js?v=51fa0ce9", "./model-alaarcha.js": "./model-alaarcha.js?v=51fa0ce9", "./model-california.js": "./model-california.js?v=51fa0ce9", "./model-chicago.js": "./model-chicago.js?v=51fa0ce9", "./model-downtown.js": "./model-downtown.js?v=51fa0ce9", "./model-grey.js": "./model-grey.js?v=51fa0ce9", "./model-kit.js": "./model-kit.js?v=51fa0ce9", "./model-medina.js": "./model-medina.js?v=51fa0ce9", "./model-metropole.js": "./model-metropole.js?v=51fa0ce9", "./model-mono.js": "./model-mono.js?v=51fa0ce9", "./model-munchen.js": "./model-munchen.js?v=51fa0ce9", "./model-neon.js": "./model-neon.js?v=51fa0ce9", "./model-onis.js": "./model-onis.js?v=51fa0ce9", "./model-optimum.js": "./model-optimum.js?v=51fa0ce9", "./model-redtown.js": "./model-redtown.js?v=51fa0ce9", "./three-map.js": "./three-map.js?v=51fa0ce9"}}</script>
-  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
-  <script src="objects.js?v=51fa0ce9"></script>
-  <script src="nearby.js?v=51fa0ce9"></script>
-  <script src="near-layer.js?v=51fa0ce9"></script>
-  <script src="plan-roads.js?v=51fa0ce9"></script>
-  <script src="plan-quarter.js?v=51fa0ce9"></script>
-  <script src="map-style.js?v=51fa0ce9"></script>
-  <script src="lights.js?v=51fa0ce9"></script>
-  <script src="app.js?v=51fa0ce9"></script>
-  <script src="walk.js?v=51fa0ce9"></script>
-  <script type="module" src="model-layer.js?v=51fa0ce9"></script>
-  <script type="module" src="city.js?v=51fa0ce9"></script>
-  <script type="module" src="silhouettes.js?v=51fa0ce9"></script>
-  <script type="module" src="show.js?v=51fa0ce9"></script>
+    </button>
+    <h1>Проекты ARZY Group</h1>
+  </header>
+  <section id="card" aria-live="polite">
+    <p id="count"></p>
+    <h2 id="name"></h2>
+    <p id="address"></p>
+    <div class="moves">
+      <button id="prev" aria-label="Предыдущий объект"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+      <button id="next" aria-label="Следующий объект"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      <button id="home">Весь город</button>
+    </div>
+  </section>
+  <nav id="index" aria-label="Объекты"></nav>
+  <p id="credit">© OpenStreetMap, OpenFreeMap, рельеф AWS</p>
+  <p id="load">Собираем город…</p>
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/", "./city.js": "./city.js?v=6f0a3049", "./holo.js": "./holo.js?v=6f0a3049", "./model-alaarcha.js": "./model-alaarcha.js?v=6f0a3049", "./model-california.js": "./model-california.js?v=6f0a3049", "./model-chicago.js": "./model-chicago.js?v=6f0a3049", "./model-downtown.js": "./model-downtown.js?v=6f0a3049", "./model-grey.js": "./model-grey.js?v=6f0a3049", "./model-kit.js": "./model-kit.js?v=6f0a3049", "./model-medina.js": "./model-medina.js?v=6f0a3049", "./model-metropole.js": "./model-metropole.js?v=6f0a3049", "./model-mono.js": "./model-mono.js?v=6f0a3049", "./model-munchen.js": "./model-munchen.js?v=6f0a3049", "./model-neon.js": "./model-neon.js?v=6f0a3049", "./model-onis.js": "./model-onis.js?v=6f0a3049", "./model-optimum.js": "./model-optimum.js?v=6f0a3049", "./model-redtown.js": "./model-redtown.js?v=6f0a3049", "./silhouettes.js": "./silhouettes.js?v=6f0a3049"}}</script>
+  <script src="objects.js?v=6f0a3049"></script>
+  <script src="plan-roads.js?v=6f0a3049"></script>
+  <script src="plan-quarter.js?v=6f0a3049"></script>
+  <script type="module" src="scene.js?v=6f0a3049"></script>
 </body>
 </html>

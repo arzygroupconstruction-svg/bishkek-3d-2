@@ -1,7 +1,6 @@
-// Белые силуэты соседнего проекта «Барселона» у GREY: форма как на его рендерах, но без цвета и мелких деталей.
+// Силуэты соседнего проекта «Барселона» у GREY: форма как на его рендерах, но без цвета и мелких деталей.
 // Места и размеры — window.PLAN_SILHOUETTES в plan-quarter.js.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { sharedRenderer, placeAt, shared } from './three-map.js';
 
 const list = window.PLAN_SILHOUETTES;
 const GREY = window.OBJECTS.find((o) => o.name === 'GREY');
@@ -194,53 +193,4 @@ geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 geometry.setAttribute('aTone', new THREE.Float32BufferAttribute(tones, 1));
 geometry.setAttribute('aWin', new THREE.Float32BufferAttribute(wins, 3));
 geometry.setAttribute('aUp', new THREE.Float32BufferAttribute(ups, 1));
-const material = new THREE.ShaderMaterial({
-  uniforms: shared, side: THREE.DoubleSide,
-  vertexShader: `attribute float aTone, aUp; attribute vec3 aWin; varying float vTone, vUp; varying vec3 vWin;
-    void main() { vTone = aTone; vUp = aUp; vWin = aWin; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  // днём стены чисто белые, окна видны только ночью
-  fragmentShader: `uniform float uNight, uSnow; varying float vTone, vUp; varying vec3 vWin;
-    float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    void main() {
-      vec3 day = vec3(1.0, 1.0, 1.005) * vTone;
-      vec3 night = vec3(0.11, 0.30, 0.54) * vTone * vTone;
-      vec3 snow = mix(vec3(0.95, 0.965, 0.985), vec3(0.25, 0.46, 0.70), uNight);
-      vec3 color = mix(mix(day, night, uNight), snow, uSnow * smoothstep(0.5, 0.9, vUp));
-      vec2 cell = vec2(vWin.x, vWin.y / 3.3), w = fwidth(cell) + 0.0001;
-      if (vWin.z > 0.5) {
-        vec2 id = floor(cell), f = fract(cell);
-        bool shop = id.y < 1.0;                   // первые этажи — витрины
-        vec4 r = vec4(0.2, 0.8, 0.22, 0.82);
-        float sharp = smoothstep(r.x - w.x, r.x + w.x, f.x) * (1.0 - smoothstep(r.y - w.x, r.y + w.x, f.x))
-                    * smoothstep(r.z - w.y, r.z + w.y, f.y) * (1.0 - smoothstep(r.w - w.y, r.w + w.y, f.y));
-        float blur = smoothstep(0.35, 0.9, max(w.x, w.y)); // издалека вместо ряби — ровный тон
-        float rnd = hash(id + floor(vWin.z + 0.5) * 0.37), share = shop ? 0.6 : 0.26;
-        vec3 lamp = fract(rnd * 7.0) < 0.75 ? vec3(0.55, 0.85, 1.0) : vec3(1.0, 0.72, 0.42);
-        vec3 glass = mix(vec3(0.03, 0.09, 0.19), lamp * 0.92, mix(step(rnd, share), share * 0.75, blur));
-        color = mix(color, glass, mix(sharp, 0.36, blur) * uNight);
-      }
-      gl_FragColor = vec4(color, 1.0);
-    }`,
-});
-
-window.whenMapLoaded.then(() => {
-  const map = window.map, scene = new THREE.Scene(), camera = new THREE.Camera(), mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  let renderer;
-  map.addLayer({
-    id: 'silhouettes', type: 'custom', renderingMode: '3d',
-    onAdd(_, gl) { renderer = sharedRenderer(map, gl); },
-    render(gl, args) {
-      const growth = window.cityLife ? window.cityLife.modelGrowth(GREY.id) : 1;
-      // издалека соседей не видно, как и остальных домов города
-      const size = Math.min(1, Math.max(0, map.getZoom() - 13)) * growth;
-      if (size <= 0) return;
-      mesh.scale.y = size;
-      camera.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix)
-        .multiply(placeAt(ORIGIN, map.queryTerrainElevation(ORIGIN) || 0));
-      renderer.resetState();
-      renderer.render(scene, camera);
-    },
-  }, map.getLayer('near-dots') ? 'near-dots' : undefined);
-});
+export { geometry, ORIGIN };
