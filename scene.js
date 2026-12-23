@@ -272,20 +272,51 @@ canvas.addEventListener('pointerup', (e) => {
 
 // ---------- выноски: ближние ставим первыми, остальные поднимаем, пока не станет свободно ----------
 const spot = new THREE.Vector3();
+// телефон: места мало, поэтому подпись встаёт на ближайшее к дому свободное место (выше, ниже, слева или справа) и держится его, пока оно свободно
+let tick = 0;
+const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+function settle(list) {
+  const texts = ['logo', 'zoom'].map((id) => { const b = $(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }), stems = [], homeless = []; tick++;
+  list.forEach(({ x, y }) => texts.push([x - 6, y - 6, x + 6, y + 6]));
+  const box = ({ q, x, y }, up, side) => { const left = side > 0 ? x + 20 : x - 24 - q.wide; return [left, y - up - 21, left + q.wide + 4, y - up + 3]; };
+  const stem = ({ x, y }, up) => [x - 1, Math.min(y, y - up), x + 1, Math.max(y, y - up)];
+  const free = (b) => b[0] > 4 && b[2] < innerWidth - 4 && b[1] > 20 && b[3] < innerHeight - 90 && !texts.some((p) => cross(b, p));
+  const cost = (b, l, up) => Math.abs(up) + 40 * (stems.filter((p) => cross(b, p)).length + texts.filter((p, i) => i > 1 + list.length && cross(stem(l, up), p)).length);
+  const put = (l, up, side) => { l.q.up = up; l.q.side = side; texts.push(box(l, up, side)); stems.push(stem(l, up)); };
+  const search = (l) => { let best = null; for (let d = 20; d < 300; d += 6) for (const up of [d, -d - 14]) for (const side of [1, -1]) { const b = box(l, up, side); if (!free(b)) continue; const c = cost(b, l, up); if (!best || c < best.c) best = { c, up, side }; } return best; };
+  list.forEach((l) => { // сначала те, кому и на прежнем месте хорошо
+    const { q } = l, b = q.side && box(l, q.up, q.side);
+    if (!b || !free(b)) { homeless.push(l); return; }
+    if ((tick + q.i * 5) % 80 === 0) { const best = search(l); if (best && best.c + 50 < cost(b, l, q.up)) { homeless.push(l); return; } }
+    put(l, q.up, q.side);
+  });
+  homeless.forEach((l) => {
+    const best = search(l); l.q.tag.classList.toggle('on', !!best); if (!best) { l.q.side = 0; return; }
+    put(l, best.up, best.side); [l.q.word, l.q.line].forEach((el) => el.animate({ opacity: [0, 1] }, 350));
+  });
+}
+
 function tags() {
   const placed = [], on = (!current || above) && U.uGrow.value > 0.8;
   const list = items.map((q) => { spot.set(q.x, q.height, q.z).project(camera); return { q, x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight, far: spot.z, seen: on && spot.z < 1 }; }).sort((a, b) => b.y - a.y);
+  const small = phone(), draw = (q, x, y, order) => {
+    const { side, up } = q, bend = up > 0 ? 16 : -16;
+    q.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; q.tag.style.zIndex = 50 - order;
+    q.line.setAttribute('points', `200,500 200,${500 - up + bend} ${200 + side * 16},${500 - up} ${200 + side * (22 + q.wide)},${500 - up}`);
+    q.word.style.transform = `translate(${side > 0 ? 22 : -22 - q.wide}px, ${-up - 26}px)`;
+  };
+  const shown = [];
   list.forEach(({ q, x, y, seen }, order) => {
     seen &&= x > 0 && x < innerWidth && y > 40 && y < innerHeight - 60;
     q.tag.classList.toggle('on', seen); q.tag.classList.toggle('here', q === current); q.tag.tabIndex = seen ? 0 : -1; if (!seen) { q.side = 0; return; }
     q.wide ||= q.word.offsetWidth;
+    if (small) { shown.push({ q, x, y, order }); return; }
     const side = q.side ||= x > innerWidth - q.wide - 60 ? -1 : 1, box = (up) => { const left = side > 0 ? x + 22 : x - 22 - q.wide; return [left - 6, y - up - 28, left + q.wide + 6, y - up + 6]; };
     let up = 44; while (up < 420 && placed.some((p) => { const b = box(up); return b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]; })) up += 8;
     placed.push(box(up)); q.up = q.up === undefined || still ? up : q.up + (up - q.up) * 0.14;
-    q.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; q.tag.style.zIndex = 50 - order;
-    q.line.setAttribute('points', `200,500 200,${500 - q.up + 16} ${200 + side * 16},${500 - q.up} ${200 + side * (22 + q.wide)},${500 - q.up}`);
-    q.word.style.transform = `translate(${side > 0 ? 22 : -22 - q.wide}px, ${-q.up - 26}px)`;
+    draw(q, x, y, order);
   });
+  if (small) { settle(shown); shown.forEach(({ q, x, y, order }) => { if (q.side) draw(q, x, y, order); }); }
 }
 
 // ---------- кадр ----------
