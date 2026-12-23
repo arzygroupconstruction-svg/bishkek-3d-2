@@ -11,6 +11,7 @@ body:not(.ready) > :not(#scene, #load) { opacity: 0; }
 /* затемнение под текстом сверху и снизу */
 body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%); }
 .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%), linear-gradient(90deg, rgba(2, 6, 13, .88) 18%, transparent 46%); }
+.above::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%), radial-gradient(70% 60% at 0 88%, rgba(2, 6, 13, .92) 30%, transparent); }
 header, #tags, #facts, #facts + svg, #card, #index, #credit { z-index: 1; }
 header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; right: 36px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 #logo-home { pointer-events: auto; }
@@ -28,6 +29,7 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 .tag polyline { fill: none; stroke: var(--glow); stroke-width: 1; opacity: .75; }
 .tag span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 12px/18px Unbounded, sans-serif; padding: 4px 2px; text-shadow: 0 0 8px #02060d, 0 0 3px #02060d, 0 0 16px #02060d; }
 .tag.on span, .tag.on i { pointer-events: auto; }
+.tag.here i { background: var(--hot); box-shadow: 0 0 0 6px rgba(255, 122, 60, .3), 0 0 26px 8px rgba(255, 122, 60, .5); }
 .tag:hover { z-index: 99 !important; }
 .tag:hover polyline { stroke: var(--hot); opacity: 1; }
 .tag:hover i { background: var(--hot); }
@@ -56,9 +58,9 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 .moves button:hover, #zoom button:hover { border-color: var(--glow); background: rgba(20, 80, 140, .5); }
 #zoom { position: fixed; right: 36px; bottom: 128px; display: grid; gap: 10px; z-index: 1; }
 .moves svg, #zoom svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-#home, #orbit { padding: 0 20px; }
-#orbit { min-width: 92px; }
-#orbit[aria-pressed=true] { border-color: var(--hot); }
+#home, #orbit, #above { padding: 0 20px; }
+#orbit, #above { min-width: 98px; }
+#orbit[aria-pressed=true], #above[aria-pressed=true] { border-color: var(--hot); }
 #card.in > * { animation: rise .9s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(.5s + var(--n, 0) * .08s); }
 #name { --n: 1; } #address { --n: 2; } .moves { --n: 3; }
 @keyframes rise { from { opacity: 0; transform: translateY(26px); } }
@@ -83,9 +85,9 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
   #address { font-size: 15px; }
   #facts dt { font-size: 11px; line-height: 14px; margin-top: 6px; }
   #zoom { right: 14px; top: 76px; bottom: auto; }
-  .moves { margin-top: 18px; }
-  #home, #orbit { padding: 0 14px; }
-  #orbit { min-width: 78px; }
+  .moves { margin-top: 18px; gap: 6px; }
+  .moves button { min-width: 44px; font-size: 12.5px; }
+  #card #home, #card #orbit, #card #above { padding: 0 10px; min-width: 62px; }
   #index { padding: 0 12px; }
   .tag span { font-size: 10px; }
   #credit { right: 20px; }

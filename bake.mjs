@@ -27,7 +27,7 @@ const [x1, x2, y1, y2] = [Math.floor(tx(74.46)), Math.floor(tx(74.75)), Math.flo
 const url = JSON.parse(await get('https://tiles.openfreemap.org/planet')).tiles[0];
 const cells = []; for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) cells.push([x, y]);
 const raw = await pool(cells, 16, ([x, y]) => get(url.replace('{z}', 14).replace('{x}', x).replace('{y}', y)));
-const chunks = [], roads = [], trees = [], water = [], names = {};
+const chunks = [], roads = [], trees = [], water = [], names = {}, local = {};
 const round = (v) => Math.round(v * 2); // шаг 0,5 м
 cells.forEach(([X, Y], n) => {
   const chunk = { boxes: [], polys: [] }; if (!raw[n]) return;
@@ -53,8 +53,8 @@ cells.forEach(([X, Y], n) => {
     }); });
   const KIND = { motorway: 2, trunk: 2, primary: 2, secondary: 1, tertiary: 1, minor: 0 };
   each('transportation', (f) => { const c = KIND[f.properties.class]; if (c === undefined || f.type !== 2) return; geo(f).flatMap(clipLine).forEach((l) => { l = simplify(l.map(m), 1); if (l[0][1] < SOUTH) roads.push([c, l]); }); });
-  each('transportation_name', (f) => { const c = KIND[f.properties.class], name = f.properties['name:ru'] || f.properties.name; if (!c || !name || f.type !== 2) return;
-    geo(f).flatMap(clipLine).forEach((l) => { l = l.map(m); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > 60) (names[name] ||= []).push([L, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), c]); } }); });
+  each('transportation_name', (f) => { const c = KIND[f.properties.class], name = f.properties['name:ru'] || f.properties.name; if (c === undefined || !name || f.type !== 2) return;
+    geo(f).flatMap(clipLine).forEach((l) => { l = l.map(m); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); const one = [L, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), c]; if (L > 60 && c) (names[name] ||= []).push(one); if (L > 25) (local[name] ||= []).push(one); } }); });
   const fill = (f, one) => geo(f).forEach((r) => { r = clipRing(open(r)); if (r && area(r) > 0) one(r.map(m)); });
   const plant = (f) => fill(f, (r) => { const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]), [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; for (let i = Math.round((b - a) * (d - c) / 260); i-- > 0;) { const x = a + rnd() * (b - a), z = c + rnd() * (d - c); if (z < SOUTH && inside(x, z, r) && !gone.some((g) => inside(x, z, g))) trees.push(round(x), round(z)); } });
   each('park', plant); each('landcover', (f) => ['wood', 'grass'].includes(f.properties.class) && plant(f));
@@ -81,10 +81,23 @@ for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) { const X = gx1 + 
 // крупные улицы: одна-две подписи, где отрезок самый длинный
 const streets = Object.entries(names).map(([name, l]) => { l.sort((a, b) => b[0] - a[0]); const len = l.reduce((q, a) => q + a[0], 0), two = l.find((a) => Math.hypot(a[1] - l[0][1], a[2] - l[0][2]) > 3000); return { name, len, at: [l[0], two].filter(Boolean).map((a) => a.slice(1).map((v) => +v.toFixed(3))) }; }).filter((q) => q.len > 1800 && !/көчөсү|жол$|проспекти|улциа|1-я|Чуй проспект|Жибек-Жолу/.test(q.name)).sort((a, b) => b.len - a.len).slice(0, 45).map(({ name, at }) => [name, at]);
 
+// вид сверху: улицы вокруг каждого нашего дома, сначала крупные; подписи не ближе 130 м друг к другу
+// в OSM одна улица записана по-разному («Кулатова улица», «улица Кулатова»): сводим по самому длинному слову
+const KINDS = { улица: 'ул.', проспект: 'пр.', переулок: 'пер.', бульвар: 'бул.' }, same = {};
+Object.entries(local).filter(([name]) => !/көчөсү|жол$|проспекти|улциа/.test(name)).forEach(([name, l]) => {
+  const words = name.split(/\s+/), kind = words.find((w) => KINDS[w]), rest = words.filter((w) => w !== kind), key = (kind || '') + [...rest].sort((a, b) => b.length - a.length || a.localeCompare(b))[0]?.toLowerCase().slice(0, 6);
+  (same[key] ||= []).push([`${KINDS[kind] || ''} ${rest.join(' ')}`.trim(), l]); });
+const merged = Object.values(same).map((v) => { const len = (l) => l.reduce((n, q) => n + q[0], 0); v.sort((a, b) => len(b[1]) - len(a[1])); return [v[0][0], v.flatMap((q) => q[1])]; });
+const near = Object.fromEntries(win.OBJECTS.map((o) => { const [x, z] = M(...o.coords), at = [], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  merged.map(([name, l]) => [name, l.filter((q) => far([q[1], q[2]], [x, z]) < 1000 && far([q[1], q[2]], [x, z]) > 70)]).filter(([, l]) => l.length)
+    .sort(([, a], [, b]) => Math.max(...b.map((q) => q[4])) - Math.max(...a.map((q) => q[4])) || b.reduce((n, q) => n + q[0], 0) - a.reduce((n, q) => n + q[0], 0))
+    .forEach(([name, l]) => { const mine = []; l.sort((a, b) => b[0] - far([b[1], b[2]], [x, z]) * 0.3 - a[0] + far([a[1], a[2]], [x, z]) * 0.3); for (const q of l) if (at.length < 34 && mine.length < 3 && mine.every((p) => far(p, [q[1], q[2]]) > 650) && at.every((p) => far(p[1], [q[1], q[2]]) > 130)) { mine.push([q[1], q[2]]); at.push([name, q.slice(1).map((v) => +v.toFixed(2))]); } });
+  return [o.name, at]; }));
+
 const parts = [], put = (list) => { const at = parts.reduce((q, p) => q + p.length, 0); parts.push(list); return [at, list.length]; };
 const head = { anchor: ANCHOR, meters: TM, chunks: chunks.filter((c) => c.boxes.length || c.polys.length).map((c) => ({ boxes: put(c.boxes), polys: put(c.polys) })),
   roads: [0, 1, 2, 3, 4].map((k) => put(roads.filter((r) => r[0] === k).flatMap(([, l]) => [l.length, ...l.flatMap(([x, z]) => [round(x), round(z)])]))), trees: put(trees), water: put(water),
   ground: { x1: gx1, z1: gz1, x2: gx2, z2: gz2, nx: G.nx, nz: G.nz, at: put([...heights]) }, streets };
 const all = Int16Array.from(parts.flat()); if (parts.flat().some((v) => Math.abs(v) > 32767)) throw Error('число не помещается');
-fs.mkdirSync(`${OUT}/data`, { recursive: true }); fs.writeFileSync(`${OUT}/data/city.bin`, Buffer.from(all.buffer)); fs.writeFileSync(`${OUT}/data/city.json`, JSON.stringify(head));
+fs.mkdirSync(`${OUT}/data`, { recursive: true }); fs.writeFileSync(`${OUT}/data/city.bin`, Buffer.from(all.buffer)); fs.writeFileSync(`${OUT}/data/city.json`, JSON.stringify(head)); fs.writeFileSync(`${OUT}/data/near.json`, JSON.stringify(near));
 console.log('МБ', all.byteLength / 1e6, 'коробок', chunks.reduce((q, c) => q + c.boxes.length / 6, 0), 'полигоны', chunks.reduce((q, c) => q + c.polys.length, 0), 'дорог', roads.length, 'деревьев', trees.length / 2, 'макс. высота', heights.reduce((a, b) => Math.max(a, b)), streets.map((q) => q[0]).join('; '));

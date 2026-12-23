@@ -253,18 +253,18 @@ function streams() {
   return p;
 }
 
-function streetNames(streets) {
+export function streetNames(streets, gap = 46) {
   const group = new THREE.Group();
   streets.forEach(([name, places]) => {
     const canvas = document.createElement('canvas'), c = canvas.getContext('2d'), font = '500 44px Manrope, sans-serif';
     c.font = font; canvas.width = Math.ceil(c.measureText(name).width) + 16; canvas.height = 64;
     c.font = font; c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(name, 8, 34);
     const map = new THREE.CanvasTexture(canvas); map.anisotropy = 8;
-    places.forEach(([x, z, angle]) => {
+    places.forEach(([x, z, angle, kind]) => {
       if (Math.hypot(x, z) > 8500) return;
       const turn = Math.abs(angle) > Math.PI / 2 ? angle + Math.PI : angle;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(canvas.width * 0.9, 58).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, color: 0x9fd0ff, opacity: 0 }));
-      mesh.position.set(x + Math.sin(turn) * 46, 1, z - Math.cos(turn) * 46); mesh.rotation.y = -turn; mesh.renderOrder = 7; mesh.userData.turn = -turn;
+      mesh.position.set(x + Math.sin(turn) * gap, 1, z - Math.cos(turn) * gap); mesh.rotation.y = -turn; mesh.renderOrder = 7; mesh.userData = { turn: -turn, kind };
       group.add(mesh);
     });
   });

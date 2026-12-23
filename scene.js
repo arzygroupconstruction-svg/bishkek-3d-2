@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildCity, U } from './city.js';
+import { buildCity, U, streetNames } from './city.js';
 import { hologram, time } from './holo.js';
 import { createAir } from './air.js';
 import { geometry as barcelona, ORIGIN as barcelonaAt } from './silhouettes.js';
@@ -30,7 +30,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 32, 24), new THREE.Sh
 sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 
 const canvas = renderer.domElement, controls = new MapControls(camera, canvas);
-Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 120, maxDistance: 19000, minPolarAngle: 0.15, maxPolarAngle: 1.42, zoomToCursor: true, autoRotateSpeed: 0.22 });
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 120, maxDistance: 19000, minPolarAngle: 0.005, maxPolarAngle: 1.42, zoomToCursor: true, autoRotateSpeed: 0.22 });
 
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false);
@@ -68,7 +68,7 @@ function glide(dt) {
   if (Object.values(push).every((v) => Math.abs(v) < 1e-4)) return;
   const p = now(), k = 1 - Math.exp(-dt * 13), part = {};
   for (const key in push) { part[key] = push[key] * k; push[key] -= part[key]; }
-  place({ x: p.x + part.x, y: p.y, z: p.z + part.z, turn: p.turn + part.turn, tilt: clamp(p.tilt + part.tilt, 9, 81), far: clamp(p.far * Math.exp(part.zoom), 120, 19000) });
+  place({ x: p.x + part.x, y: p.y, z: p.z + part.z, turn: p.turn + part.turn, tilt: clamp(p.tilt + part.tilt, 0.5, 81), far: clamp(p.far * Math.exp(part.zoom), 120, 19000) });
 }
 // сдвиг по земле на столько метров, сколько прошёл палец
 function drag(dx, dy) {
@@ -76,7 +76,7 @@ function drag(dx, dy) {
   push.x += side * Math.cos(a) - ahead * Math.sin(a); push.z += -side * Math.sin(a) - ahead * Math.cos(a);
 }
 // человек взялся за карту: перелёт и облёт уступают
-function grab() { if (flight && current) focusTo = 1; flight = null; if (orbit) stopOrbit(); controls.enabled = true; controls.autoRotate = false; }
+function grab() { if (flight && current && !above) focusTo = 1; flight = null; if (orbit) stopOrbit(); controls.enabled = true; controls.autoRotate = false; }
 const fingers = new Map(); let grip = null, moved = false;
 function gripNow() { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, long: Math.hypot(b[0] - a[0], b[1] - a[1]), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
 function touchDown(e) {
@@ -91,7 +91,7 @@ function touchMove(e) {
   if (fingers.size === 1) {
     if (!moved && Math.hypot(e.clientX - f[2], e.clientY - f[3]) < 10) return; // дрожание пальца — ещё не жест
     if (!moved) { moved = true; grab(); }
-    if (current) { push.turn -= dx * 0.32; push.tilt -= dy * 0.2; } else drag(dx, dy);
+    if (current && !above) { push.turn -= dx * 0.32; push.tilt -= dy * 0.2; } else drag(dx, dy);
   }
   f[0] = e.clientX; f[1] = e.clientY;
   if (fingers.size !== 2 || !grip) return;
@@ -106,7 +106,7 @@ function touchMove(e) {
   if (grip.mode === 'tilt') push.tilt -= (g.y - grip.y) * 0.22;
   else {
     const zoom = Math.log(grip.long / Math.max(20, g.long)); push.zoom += zoom;
-    if (!current) { drag(g.x - grip.x, g.y - grip.y); const k = Math.exp(zoom) - 1; drag((g.x - innerWidth / 2) * k, (g.y - innerHeight / 2) * k); } // приближаем то, что между пальцами
+    if (!current || above) { drag(g.x - grip.x, g.y - grip.y); const k = Math.exp(zoom) - 1; drag((g.x - innerWidth / 2) * k, (g.y - innerHeight / 2) * k); } // приближаем то, что между пальцами
     grip.twist ||= Math.abs(turn(grip.start.angle)) > 8; if (grip.twist) push.turn += turn(grip.angle);
   }
   Object.assign(grip, g);
@@ -169,8 +169,24 @@ function view(item) {
   const size = Math.max(item.height * 1.15, item.radius * 1.25);
   return { x: item.x, y: item.height * (phone() ? 0.3 : 0.42), z: item.z, far: size * (phone() ? 4.4 : 3.15), tilt: 74, turn: -(item.o.look ?? 30) };
 }
+// вид сверху: камера прямо над домом, север вверху; город снова светится, вокруг подписаны улицы
+let above = false, nearNames = null;
+function setAbove(on) {
+  above = on; $('above').setAttribute('aria-pressed', on); $('above').textContent = on ? 'К дому' : 'Сверху'; document.body.classList.toggle('above', on);
+  if (nearNames) { scene.remove(nearNames); nearNames.children.forEach((m) => { m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }); nearNames = null; }
+  if (current) handle(!on);
+}
+function lookAbove() {
+  const item = current; setAbove(true); focusTo = 0; item.uniforms.uScan.value = -50;
+  fly({ x: item.x, y: 0, z: item.z, far: phone() ? 2600 : 2000, tilt: 0.5, turn: 0 }, 3);
+  near.then((list) => { if (above && current === item && !nearNames) { scene.add(nearNames = streetNames(list[item.o.name].map(([name, at]) => [name, [at]]), 27)); nearNames.children.forEach((m) => m.material.color.set(0xd8ecff)); } });
+}
+function backDown() { setAbove(false); fly(view(current), 2.8); }
+const near = fetch(`./data/near.json${new URL(import.meta.url).search}`).then((r) => r.json()).catch(() => Object.fromEntries(items.map((q) => [q.o.name, []]))); // без подписей вид сверху всё равно работает
+$('above').onclick = () => (above ? backDown() : lookAbove());
 function open(i) {
-  const item = items[i = (i + items.length) % items.length]; if (current === item) return;
+  const item = items[i = (i + items.length) % items.length]; if (current === item) { if (above) backDown(); return; }
+  setAbove(false);
   intro = false; U.uGrow.value = Math.max(U.uGrow.value, 1);
   controls.autoRotate = false;
   if (current) current.uniforms.uScan.value = -50;
@@ -189,6 +205,7 @@ function open(i) {
 function handle(near) { controls.mouseButtons.LEFT = near ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; controls.mouseButtons.RIGHT = near ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.zoomToCursor = !near; }
 function home() {
   if (!current) { fly(HOME, 2.5); return; }
+  setAbove(false);
   current.uniforms.uScan.value = -50; current = null; focusTo = 0;
   handle(false); document.body.classList.remove('open'); items.forEach((q) => q.link.removeAttribute('aria-current'));
   fly(HOME, 3.2); history.replaceState(null, '', location.pathname + location.search);
@@ -196,6 +213,7 @@ function home() {
 $('prev').onclick = () => open(current.i - 1); $('next').onclick = () => open(current.i + 1);
 $('orbit').onclick = () => {
   if (orbit) { stopOrbit(); return; }
+  setAbove(false);
   flight = null; controls.enabled = true; controls.autoRotate = false; focusTo = 1;
   orbit = { from: now(), to: view(current), t: 0 }; $('orbit').textContent = 'Стоп'; $('orbit').setAttribute('aria-pressed', true);
 };
@@ -219,17 +237,17 @@ canvas.addEventListener('pointerup', (e) => {
   if (!down || (e.pointerType === 'touch' ? moved : Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
   const found = items.map((q) => [q, ray.ray.intersectBox(q.box, hit) ? hit.distanceTo(camera.position) : Infinity]).sort((a, b) => a[1] - b[1])[0];
-  if (found[1] < Infinity && found[0] !== current) open(found[0].i);
+  if (found[1] < Infinity && (found[0] !== current || above)) open(found[0].i);
 });
 
 // ---------- выноски: ближние ставим первыми, остальные поднимаем, пока не станет свободно ----------
 const spot = new THREE.Vector3();
 function tags() {
-  const placed = [], on = !current && U.uGrow.value > 0.8;
+  const placed = [], on = (!current || above) && U.uGrow.value > 0.8;
   const list = items.map((q) => { spot.set(q.x, q.height, q.z).project(camera); return { q, x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight, far: spot.z, seen: on && spot.z < 1 }; }).sort((a, b) => b.y - a.y);
   list.forEach(({ q, x, y, seen }, order) => {
     seen &&= x > 0 && x < innerWidth && y > 40 && y < innerHeight - 60;
-    q.tag.classList.toggle('on', seen); q.tag.tabIndex = seen ? 0 : -1; if (!seen) { q.side = 0; return; }
+    q.tag.classList.toggle('on', seen); q.tag.classList.toggle('here', q === current); q.tag.tabIndex = seen ? 0 : -1; if (!seen) { q.side = 0; return; }
     q.wide ||= q.word.offsetWidth;
     const side = q.side ||= x > innerWidth - q.wide - 60 ? -1 : 1, box = (up) => { const left = side > 0 ? x + 22 : x - 22 - q.wide; return [left - 6, y - up - 28, left + q.wide + 6, y - up + 6]; };
     let up = 44; while (up < 420 && placed.some((p) => { const b = box(up); return b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]; })) up += 8;
@@ -255,8 +273,8 @@ function step(dt) {
     flight.t += dt / flight.seconds; const { from, to } = flight, k = smooth(flight.t), p = {};
     for (const key in to) p[key] = from[key] + (to[key] - from[key]) * k;
     p.far = from.far * (to.far / from.far) ** k + flight.arc * Math.sin(Math.PI * k); place(p);
-    if (current && flight.t > 0.55) focusTo = 1;
-    if (flight.t >= 1) { flight = null; controls.enabled = true; controls.autoRotate = !still; controls.autoRotateSpeed = current ? 0.55 : 0.22; }
+    if (current && !above && flight.t > 0.55) focusTo = 1;
+    if (flight.t >= 1) { flight = null; controls.enabled = true; controls.autoRotate = !still && !above; controls.autoRotateSpeed = current ? 0.55 : 0.22; }
   } else if (orbit) {
     orbit.t += dt / LAP; place(orbitPose(orbit)); if (orbit.t >= 1) { stopOrbit(); controls.autoRotate = !still; }
   } else {
@@ -280,14 +298,16 @@ function step(dt) {
     if (q === current && focusTo) q.uniforms.uScan.value = q.uniforms.uScan.value < 0 ? 0 : Math.min(q.height + 40, q.uniforms.uScan.value + dt * (q.height / 2.6));
   });
   // выбранный дом стоит правее текста
-  shift += ((current && !phone() ? 0.17 : 0) - shift) * Math.min(1, dt * 2.5);
+  shift += ((current && !phone() ? (above ? 0.06 : 0.17) : 0) - shift) * Math.min(1, dt * 2.5);
   camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, 0, innerWidth, innerHeight);
   const eye = camera.position.distanceTo(controls.target); camera.near = clamp(Math.min(eye, camera.position.y * 3) * 0.05, 1, 200); camera.updateProjectionMatrix();
   bloom.strength = 0.5 - f.w * 0.22; bloom.threshold = 0.32 + f.w * 0.4;
   U.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
   sky.position.copy(camera.position);
   const view = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); // улицы подписаны так, чтобы читались с этой стороны
-  const name = clamp((7200 - eye) / 2500, 0, 1) * 0.55 * (1 - f.w) * U.uGrow.value; city.names.visible = name > 0.01; city.names.children.forEach((m) => { m.material.opacity = name; m.rotation.y = m.userData.turn + (Math.cos(m.userData.turn - view) < 0 ? Math.PI : 0); m.scale.setScalar(clamp(eye / 4200, 0.25, 1.4)); });
+  const name = clamp((7200 - eye) / 2500, 0, 1) * 0.55 * (1 - f.w) * U.uGrow.value * !above; city.names.visible = name > 0.01; const upright = (m) => { m.rotation.y = m.userData.turn + (Math.cos(m.userData.turn - view) < 0 ? Math.PI : 0); };
+  city.names.children.forEach((m) => { m.material.opacity = name; upright(m); m.scale.setScalar(clamp(eye / 4200, 0.25, 1.4)); });
+  nearNames?.children.forEach((m) => { m.material.opacity += ((m.userData.kind ? 1 : 0.75) - m.material.opacity) * Math.min(1, dt * 1.5); upright(m); m.scale.setScalar(clamp(eye / 2000, 0.3, 1.6) * (m.userData.kind ? 0.62 : 0.44)); });
   camera.updateMatrixWorld(); tags(); air.update(camera, U.uTime.value, !!current && !!focusTo);
 }
 function frame(t) {
