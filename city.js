@@ -26,7 +26,9 @@ const GHOST = `
 const HAZE = `
   vec3 haze(vec3 c, float far) { return mix(c, vec3(0.0025, 0.008, 0.02), 1.0 - exp(-pow(max(far, 0.0) / 21000.0, 1.6))); }
 `;
-const material = (o) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...o.uniforms }, vertexShader: FADE + GHOST + o.vertexShader, fragmentShader: FADE + HAZE + o.fragmentShader });
+const { LITE } = window;
+const PAINT = '\n#include <colorspace_fragment>\n'; // без свечения рисуем сразу на экран, цвет переводим здесь
+const material = (o) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...o.uniforms }, vertexShader: FADE + GHOST + o.vertexShader, fragmentShader: FADE + HAZE + o.fragmentShader.replace(/\}\s*$/, PAINT + '}') });
 
 const HOUSE_VERTEX = `
   varying vec4 vWall; varying float vSeed, vH, vFar, vStage; varying vec2 vPlace;
@@ -74,7 +76,7 @@ const HOUSE_FRAGMENT = `
       color += pane * lit * near * mix(vec3(0.10, 0.38, 0.62), vec3(0.9, 0.42, 0.12), step(0.86, hash(id.yx + vSeed * 97.0)));
     }
     #ifdef GHOST
-      gl_FragColor = vec4((vec3(0.004, 0.019, 0.036) + line * vec3(0.035, 0.15, 0.26)) * vStage, 1.0); return;
+      gl_FragColor = vec4((vec3(0.004, 0.019, 0.036) + line * vec3(0.035, 0.15, 0.26)) * vStage * ${LITE ? 0.3 : '1.0'}, 1.0);${PAINT}return;
     #endif
     float crisp = 1.0 - smoothstep(2500.0, 9000.0, vFar) * 0.75;
     color += line * crisp * mix(vec3(0.02, 0.08, 0.16), vec3(0.10, 0.44, 0.75), tall);
@@ -102,6 +104,17 @@ function boxes(raw, seedAt) {
   g.setAttribute('aTurn', new THREE.InstancedBufferAttribute(b, 3));
   g.instanceCount = n;
   return g;
+}
+
+// облегчённый режим: дальние низкие дома — одни крыши одним куском, это в разы легче отдельных коробок
+function roofs(raw) {
+  const at = new Int16Array(raw.length / 6 * 16), index = [];
+  for (let i = 0, n = 0; i < raw.length; i += 6, n += 4) {
+    const w = raw[i + 2] / 10, d = raw[i + 3] / 10, c = Math.cos(raw[i + 4] / 10000), s = Math.sin(raw[i + 4] / 10000);
+    [[-w, -d], [w, -d], [w, d], [-w, d]].forEach(([x, z], k) => at.set([raw[i] + x * c - z * s, raw[i + 5], raw[i + 1] + x * s + z * c, 0], (n + k) * 4));
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 4)); g.setIndex(index); return g;
 }
 
 function polygons(raw, seedAt) {
@@ -188,10 +201,11 @@ function road(raw, { meters, px, color, pulse }, order) {
 }
 
 function ground(info, raw) {
-  const g = new THREE.PlaneGeometry(1, 1, info.nx - 1, info.nz - 1), p = g.attributes.position;
+  const step = LITE ? 2 : 1, nx = Math.ceil(info.nx / step), nz = Math.ceil(info.nz / step);
+  const g = new THREE.PlaneGeometry(1, 1, nx - 1, nz - 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const c = i % info.nx, r = Math.floor(i / info.nx);
-    p.setXYZ(i, info.x1 + (info.x2 - info.x1) * c / (info.nx - 1), raw[i] * 1.5, info.z1 + (info.z2 - info.z1) * r / (info.nz - 1));
+    const c = i % nx * step, r = Math.floor(i / nx) * step;
+    p.setXYZ(i, info.x1 + (info.x2 - info.x1) * c / (info.nx - 1), raw[r * info.nx + c] * 1.5, info.z1 + (info.z2 - info.z1) * r / (info.nz - 1));
   }
   const mesh = new THREE.Mesh(g, material({
     side: THREE.DoubleSide,
@@ -291,18 +305,24 @@ export async function buildCity() {
       vec4 p = projectionMatrix * modelViewMatrix * vec4(position.x, 0.0, position.z, 1.0) - projectionMatrix * modelViewMatrix * vec4(aExtra.z, 0.0, aExtra.w, 1.0);
       if (gl_Position.x != 2.0) gl_Position += p;
     }`, fragmentShader: HOUSE_FRAGMENT });
+  const roofMaterial = material({ side: THREE.DoubleSide,
+    vertexShader: `varying float vFar, vTone; void main() { vec3 p = position * vec3(0.5, 0.1, 0.5); float k = ease((uGrow - length(p.xz) / 24000.0 - 0.24) / 0.22) * (1.0 - flat_(p.xz)); gl_Position = k < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(p.x, p.y * k, p.z, 1.0); vFar = gl_Position.w; vTone = mix(1.0, 0.22, uFocus.w) * shore(p.xz); }`,
+    fragmentShader: 'varying float vFar, vTone; void main() { gl_FragColor = vec4(haze(vec3(0.016, 0.055, 0.11) * vTone, vFar), 1.0); }' });
   const ghosts = [], glass = (m) => { const g = m.clone(); g.uniforms = m.uniforms; Object.assign(g, { defines: { GHOST: '' }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); return g; };
   const boxGlass = glass(boxMaterial), polyGlass = glass(polyMaterial);
-  const houses = (g, solid, clear) => { const m = new THREE.Mesh(g, clear); m.renderOrder = 4; m.visible = false; ghosts.push(m); group.add(new THREE.Mesh(g, solid), m); };
+  const low = [], houses = (g, solid, clear) => { const m = new THREE.Mesh(g, clear), near = new THREE.Mesh(g, solid); m.renderOrder = 4; m.visible = false; ghosts.push(m); group.add(near, m); return near; };
   info.chunks.forEach((c, i) => {
     const b = part(c.boxes), sphere = (g, xs) => { let [x1, z1, x2, z2] = [1e9, 1e9, -1e9, -1e9]; xs((x, z) => { x1 = Math.min(x1, x); x2 = Math.max(x2, x); z1 = Math.min(z1, z); z2 = Math.max(z2, z); });
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x1 + x2) / 2, 30, (z1 + z2) / 2), Math.hypot(x2 - x1, z2 - z1) / 2 + 120); return g; };
-    if (b.length) houses(sphere(boxes(b, i), (f) => { for (let k = 0; k < b.length; k += 6) f(b[k] / 2, b[k + 1] / 2); }), boxMaterial, boxGlass);
+    const box = (b) => { const g = sphere(boxes(b, i), (f) => { for (let k = 0; k < b.length; k += 6) f(b[k] / 2, b[k + 1] / 2); }); return houses(g, boxMaterial, boxGlass); };
+    // низкие дома отдельно: издалека от них рисуем только крыши
+    const pick = (want) => { const out = []; for (let k = 0; k < b.length; k += 6) if (b[k + 5] < 90 === want) out.push(...b.subarray(k, k + 6)); return out; };
+    if (LITE) { const [small, tall] = [pick(true), pick(false)]; if (small.length) { const near = box(small), g = roofs(small), far = new THREE.Mesh(g, roofMaterial); g.boundingSphere = near.geometry.boundingSphere; group.add(far); low.push([near, far]); } if (tall.length) box(tall); } else if (b.length) box(b);
     if (c.polys[1]) { const g = polygons(part(c.polys), i), p = g.attributes.position; houses(sphere(g, (f) => { for (let k = 0; k < p.count; k++) f(p.getX(k), p.getZ(k)); }), polyMaterial, polyGlass); }
   });
   info.roads.forEach((r, k) => group.add(road(part(r), ROADS[k], k > 2 ? 0 : k + 1)));
   const spots = part(info.trees), trees = []; for (let i = 0; i < spots.length; i += 2) trees.push(spots[i] / 2, 3 + (i * 7 % 11) / 2, spots[i + 1] / 2);
-  group.add(cloud(trees, [0.035, 0.3, 0.14, 8]), streams());
+  group.add(cloud(trees, LITE ? [0.012, 0.13, 0.05, 8] : [0.035, 0.3, 0.14, 8]), streams());
 
   const w = part(info.water), pos = [], index = [];
   for (let i = 0; i < w.length;) { const ring = []; for (let k = w[i++]; k-- > 0; i += 2) ring.push(new THREE.Vector2(w[i] / 2, w[i + 1] / 2)); const at = pos.length / 3; ring.forEach((p) => pos.push(p.x, 0, p.y)); THREE.ShapeUtils.triangulateShape(ring, []).forEach((t) => index.push(...t.map((k) => at + k))); }
@@ -314,16 +334,17 @@ export async function buildCity() {
   const land = ground(info.ground, part(info.ground.at));
   const names = streetNames(info.streets);
   group.add(land, water, names);
+  if (LITE) group.traverse((m) => { if (!m.geometry || names.children.includes(m)) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); Object.values({ ...m.geometry.attributes, index: m.geometry.index }).forEach((a) => a?.onUpload(function () { this.array = null; })); }); // копия в видеопамяти есть, вторая не нужна
 
   const N = 2 ** 14, col = (l) => (l + 180) / 360 * N, row = (l) => (1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * N;
   const at = (lng, lat) => [(col(lng) - col(info.anchor[0])) * info.meters, (row(lat) - row(info.anchor[1])) * info.meters];
-  return { group, names, at, silhouette, outline, ghosts };
+  return { group, names, at, silhouette, outline, ghosts, low };
 }
 
 // тот же соседний проект, когда выбран GREY: только рёбра
 const outline = () => material({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `varying float vA; void main() { vec4 p = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * p; vA = ghost(whole(), p.xz, gl_Position.w); }`,
-  fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(vec3(0.035, 0.15, 0.26) * vA, 1.0); }' });
+  fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(vec3(0.035, 0.15, 0.26) * vA' + (LITE ? ' * 0.3' : '') + ', 1.0); }' });
 
 // соседний проект у GREY — готовая форма, краски города
 const silhouette = () => material({ side: THREE.DoubleSide,

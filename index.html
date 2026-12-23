@@ -3,10 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="arzy-version" content="1798038345">
   <title>Проекты ARZY Group</title>
+  <script>
+    // приложение для Android-экранов: облегчённый режим и вид как на обычном мониторе (сам экран Full HD называет себя 960×540, и подписи выходят вдвое крупнее)
+    window.LITE = /ArzyApp/.test(navigator.userAgent) || /[?&]lite/.test(location.search);
+    if (LITE) document.documentElement.className = 'lite';
+    if (LITE && Math.min(screen.width, screen.height) >= 500) document.querySelector('meta[name=viewport]').content = 'width=' + (screen.width > screen.height ? 1600 : 900);
+  </script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Oxanium:wght@600&family=Unbounded:wght@300;400&display=swap">
-  <link rel="stylesheet" href="style.css?v=858ae1c4">
+  <link rel="stylesheet" href="style.css?v=ac2d438f">
 </head>
 <body>
   <canvas id="scene" aria-label="Объёмная модель Бишкека с проектами ARZY Group"></canvas>
@@ -38,11 +45,11 @@
   <nav id="index" aria-label="Объекты"></nav>
   <p id="credit">© OpenStreetMap, OpenFreeMap, рельеф AWS</p>
   <p id="load">Собираем город…</p>
-  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/", "./city.js": "./city.js?v=858ae1c4", "./holo.js": "./holo.js?v=858ae1c4", "./model-adamar.js": "./model-adamar.js?v=858ae1c4", "./model-alaarcha.js": "./model-alaarcha.js?v=858ae1c4", "./model-california.js": "./model-california.js?v=858ae1c4", "./model-chicago.js": "./model-chicago.js?v=858ae1c4", "./model-downtown.js": "./model-downtown.js?v=858ae1c4", "./model-grey.js": "./model-grey.js?v=858ae1c4", "./model-kit.js": "./model-kit.js?v=858ae1c4", "./model-medina.js": "./model-medina.js?v=858ae1c4", "./model-metropole.js": "./model-metropole.js?v=858ae1c4", "./model-mono.js": "./model-mono.js?v=858ae1c4", "./model-munchen.js": "./model-munchen.js?v=858ae1c4", "./model-neon.js": "./model-neon.js?v=858ae1c4", "./model-onis.js": "./model-onis.js?v=858ae1c4", "./model-optimum.js": "./model-optimum.js?v=858ae1c4", "./model-panfilova.js": "./model-panfilova.js?v=858ae1c4", "./model-redtown.js": "./model-redtown.js?v=858ae1c4", "./silhouettes.js": "./silhouettes.js?v=858ae1c4"}}</script>
-  <script src="objects.js?v=858ae1c4"></script>
-  <script src="names.js?v=858ae1c4"></script>
-  <script src="plan-roads.js?v=858ae1c4"></script>
-  <script src="plan-quarter.js?v=858ae1c4"></script>
-  <script type="module" src="scene.js?v=858ae1c4"></script>
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/", "./city.js": "./city.js?v=ac2d438f", "./holo.js": "./holo.js?v=ac2d438f", "./model-adamar.js": "./model-adamar.js?v=ac2d438f", "./model-alaarcha.js": "./model-alaarcha.js?v=ac2d438f", "./model-california.js": "./model-california.js?v=ac2d438f", "./model-chicago.js": "./model-chicago.js?v=ac2d438f", "./model-downtown.js": "./model-downtown.js?v=ac2d438f", "./model-grey.js": "./model-grey.js?v=ac2d438f", "./model-kit.js": "./model-kit.js?v=ac2d438f", "./model-medina.js": "./model-medina.js?v=ac2d438f", "./model-metropole.js": "./model-metropole.js?v=ac2d438f", "./model-mono.js": "./model-mono.js?v=ac2d438f", "./model-munchen.js": "./model-munchen.js?v=ac2d438f", "./model-neon.js": "./model-neon.js?v=ac2d438f", "./model-onis.js": "./model-onis.js?v=ac2d438f", "./model-optimum.js": "./model-optimum.js?v=ac2d438f", "./model-panfilova.js": "./model-panfilova.js?v=ac2d438f", "./model-redtown.js": "./model-redtown.js?v=ac2d438f", "./silhouettes.js": "./silhouettes.js?v=ac2d438f"}}</script>
+  <script src="objects.js?v=ac2d438f"></script>
+  <script src="names.js?v=ac2d438f"></script>
+  <script src="plan-roads.js?v=ac2d438f"></script>
+  <script src="plan-quarter.js?v=ac2d438f"></script>
+  <script type="module" src="scene.js?v=ac2d438f"></script>
 </body>
 </html>

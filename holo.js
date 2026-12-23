@@ -99,7 +99,7 @@ export function hologram(model) {
   const edges = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying float vY; void main() { vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z -= 1e-4 * gl_Position.w; }', // рёбра чуть ближе стен, на которых лежат
-    fragmentShader: 'uniform float uScan, uRise, uGhost; varying float vY; void main() { if (vY > max(uRise, uGhost * 140.0)) discard; gl_FragColor = vec4(vec3(0.10, 0.52, 1.0) * (1.0 - 0.55 * uGhost) * mix(0.75, 0.0, 1.0 - smoothstep(uScan - 6.0, uScan, vY)), 1.0); }',
+    fragmentShader: 'uniform float uScan, uRise, uGhost; varying float vY; void main() { if (vY > max(uRise, uGhost * 140.0)) discard; gl_FragColor = vec4(vec3(' + (window.LITE ? '0.01, 0.12, 0.35' : '0.10, 0.52, 1.0') + ') * (1.0 - 0.55 * uGhost) * mix(0.75, 0.0, 1.0 - smoothstep(uScan - 6.0, uScan, vY)), 1.0);\n#include <colorspace_fragment>\n}',
   }));
   model.object.add(edges);
   return uniforms;

@@ -5,16 +5,17 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCity, U, streetNames } from './city.js';
 import { hologram, time } from './holo.js';
 import { geometry as barcelona, ORIGIN as barcelonaAt } from './silhouettes.js';
 
 const $ = (id) => document.getElementById(id);
-const OBJECTS = window.OBJECTS, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const { OBJECTS, LITE } = window, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const phone = () => innerWidth <= 760;
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: LITE, powerPreference: 'high-performance' });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x02060d);
 const camera = new THREE.PerspectiveCamera(38, 1, 5, 90000);
@@ -25,15 +26,16 @@ composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); compos
 // небо: тонкое зарево над горизонтом
 const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'varying vec3 vP; void main() { float y = max(vP.y, 0.0); vec3 c = mix(vec3(0.0025, 0.008, 0.02), vec3(0.0008, 0.002, 0.006), smoothstep(0.0, 0.5, y)); c += vec3(0.006, 0.035, 0.08) * exp(-y * 24.0) * (0.65 - 0.35 * vP.z); gl_FragColor = vec4(c, 1.0); }' }));
+  fragmentShader: 'varying vec3 vP; void main() { float y = max(vP.y, 0.0); vec3 c = mix(vec3(0.0025, 0.008, 0.02), vec3(0.0008, 0.002, 0.006), smoothstep(0.0, 0.5, y)); c += vec3(0.006, 0.035, 0.08) * exp(-y * 24.0) * (0.65 - 0.35 * vP.z); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' }));
 sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 
 const canvas = renderer.domElement, controls = new MapControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 120, maxDistance: 19000, minPolarAngle: 0.005, maxPolarAngle: 1.42, zoomToCursor: true, autoRotateSpeed: 0.22 });
 
+let sharp = 1; // в облегчённом режиме рисуем в 1280 точек по ширине, а если экран не успевает — ещё мельче
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false);
-  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(LITE ? sharp * Math.min(devicePixelRatio, 1280 / Math.max(innerWidth, innerHeight)) : Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false);
+  if (!LITE) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
   camera.aspect = innerWidth / innerHeight; camera.fov = phone() ? 52 : 38; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -145,7 +147,9 @@ const BUILD = { munchen: buildMunchen, grey: buildGrey, mono: buildMono, optimum
 const beamShape = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 const beam = (o) => new THREE.Mesh(beamShape, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { ...U, uShow: o.show, uTop: { value: o.height } },
   vertexShader: `uniform float uPixel, uTop; varying vec2 vUv; void main() { vUv = uv; vec4 p = viewMatrix * modelMatrix * vec4(0.0, uTop + position.y * 1500.0, 0.0, 1.0); p.x += position.x * max(16.0, -p.z * uPixel * 14.0); gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `uniform float uTime, uShow; varying vec2 vUv; void main() { float x = min(1.0, abs(vUv.x - 0.5) * 2.0), y = clamp(vUv.y, 0.0, 1.0); float core = smoothstep(0.16, 0.0, x) + 0.16 * pow(1.0 - x, 2.0); float run = pow(fract(y * 2.0 - uTime * 0.35), 12.0); gl_FragColor = vec4(vec3(0.10, 0.48, 0.9) * core * pow(1.0 - y, 1.6) * (0.55 + run) * uShow, 1.0); }` }));
+  fragmentShader: `uniform float uTime, uShow; varying vec2 vUv; void main() { float x = min(1.0, abs(vUv.x - 0.5) * 2.0), y = clamp(vUv.y, 0.0, 1.0); float core = smoothstep(0.16, 0.0, x) + 0.16 * pow(1.0 - x, 2.0); float run = pow(fract(y * 2.0 - uTime * 0.35), 12.0); gl_FragColor = vec4(vec3(0.10, 0.48, 0.9) * core * pow(1.0 - y, 1.6) * (0.55 + run) * uShow, 1.0);
+#include <colorspace_fragment>
+}` }));
 
 const city = await buildCity().catch((e) => { $('load').textContent = 'Не удалось загрузить город. Обновите страницу.'; throw e; });
 scene.add(city.group);
@@ -153,10 +157,26 @@ const neighbour = new THREE.Mesh(barcelona, city.silhouette()), [bx, bz] = city.
 neighbour.position.set(bx, 0, bz); neighbour.frustumCulled = false; scene.add(neighbour);
 const rim = new THREE.LineSegments(new THREE.EdgesGeometry(barcelona, 30), city.outline()); rim.position.copy(neighbour.position); rim.frustumCulled = false; rim.renderOrder = 4; scene.add(rim);
 
+// сотни мелких деталей дома с одной краской собираем в одну: слабому процессору тяжело рисовать их по отдельности
+function weld(object) {
+  const alike = new Map(); object.updateMatrixWorld(true);
+  const put = (g, material, order, m) => { const key = [material.uuid, order, Object.keys(g.attributes).sort()].join(); if (!alike.has(key)) alike.set(key, { material, order, list: [], meshes: new Set() }); const a = alike.get(key); a.list.push(g); a.meshes.add(m); };
+  object.children.filter((m) => m.isMesh && !m.isInstancedMesh && !m.children.length && m.visible && m.matrix.determinant() > 0).forEach((m) => {
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); g.morphAttributes = {};
+    if (!Array.isArray(m.material)) { put(g, m.material, m.renderOrder, m); return; }
+    m.geometry.groups.forEach(({ start, count, materialIndex }) => { // у коробки своя краска на каждой грани
+      const face = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) face.setAttribute(name, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
+      put(face, m.material[materialIndex], m.renderOrder, m);
+    });
+  });
+  alike.forEach(({ material, order, list, meshes }) => { const one = new THREE.Mesh(mergeGeometries(list), material); one.renderOrder = order; object.remove(...meshes); object.add(one); });
+}
+
 const items = OBJECTS.map((o, i) => {
   const model = BUILD[o.model](), holder = new THREE.Group(), [x, z] = city.at(...o.coords);
   model.setTheme('night'); holder.add(model.object); holder.position.set(x, 0, z);
-  const uniforms = hologram(model), parts = model.object.children.filter((c) => !c.isLineSegments); model.update(o.heading || 0); scene.add(holder);
+  const uniforms = hologram(model); if (LITE) weld(model.object);
+  const parts = model.object.children.filter((c) => !c.isLineSegments); model.update(o.heading || 0); scene.add(holder);
   holder.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(holder), show = { value: 0 };
   const [x1, z1, x2, z2] = o.site || [-o.size[0] / 2, -o.size[1] / 2, o.size[0] / 2, o.size[1] / 2], a = (o.heading || 0) * Math.PI / 180, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
@@ -297,6 +317,7 @@ function step(dt) {
   if (focusAt && focusTo && (f.w < 0.12 || f.x === focusAt.x)) { f.x = focusAt.x; f.y = focusAt.z; f.z = focusAt.radius * 1.45 + 45; }
   // прозрачные силуэты рисуем только рядом с выбранным домом
   rim.visible = f.w > 0.01;
+  city.low.forEach(([near, far]) => { const s = near.geometry.boundingSphere; far.visible = s.center.distanceTo(camera.position) - s.radius > 500; near.visible = !far.visible; });
   city.ghosts.forEach((m) => { const s = m.geometry.boundingSphere; m.visible = f.w > 0.01 && Math.hypot(s.center.x - f.x, s.center.z - f.y) < s.radius + f.z * 2.6; });
   items.forEach((q) => {
     q.show.value += ((current ? 0 : smooth((U.uGrow.value - 0.72) / 0.2)) - q.show.value) * Math.min(1, dt * 4);
@@ -304,7 +325,7 @@ function step(dt) {
     q.uniforms.uRise.value = smooth((U.uGrow.value - 0.62 - q.i * 0.008) / 0.22) * 140 * (1 - ghost); q.uniforms.uGhost.value = ghost;
     q.holder.visible = q.uniforms.uRise.value > 0.5 || ghost > 0;
     // издалека хватает светящихся рёбер: тысячи мелких деталей не рисуем
-    const full = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < 3500 && ghost < 0.99; if (full !== q.full) { q.full = full; q.parts.forEach((m) => { m.visible = full; }); }
+    const full = Math.hypot(camera.position.x - q.x, camera.position.y, camera.position.z - q.z) < (!LITE || q === current ? 3500 : current ? 0 : 900) && ghost < 0.99; if (full !== q.full) { q.full = full; q.parts.forEach((m) => { m.visible = full; if (LITE && !full) [m.material].flat().forEach(({ map }) => { map?.dispose(); map?.userData.mask?.dispose(); }); }); } // в видеопамяти держим фасады одного дома
     if (q === current && focusTo) q.uniforms.uScan.value = q.uniforms.uScan.value < 0 ? 0 : Math.min(q.height + 40, q.uniforms.uScan.value + dt * (q.height / 2.6));
   });
   // выбранный дом стоит правее текста, на телефоне — выше него
@@ -321,10 +342,17 @@ function step(dt) {
   nearNames?.children.forEach((m) => { m.material.opacity += ((m.userData.kind ? 1 : 0.75) - m.material.opacity) * Math.min(1, dt * 1.5); upright(m); m.scale.setScalar(clamp(eye / 2000, 0.3, 1.6) * (m.userData.kind ? 0.62 : 0.44)); });
   camera.updateMatrixWorld(); tags();
 }
+const draw = () => (LITE ? renderer.render(scene, camera) : composer.render());
+let slow = 0;
 function frame(t) {
-  step(Math.min(0.1, (t - last) / 1000)); last = t;
-  composer.render();
   requestAnimationFrame(frame);
+  if (LITE) {
+    if (t - last < 28) return; // ровные 30 кадров лучше рваных 60
+    slow = clamp(slow + (t - last > 45 ? 1 : -1), 0, 45); if (slow === 45 && sharp > 0.5) { slow = 0; sharp *= 0.85; resize(); }
+  }
+  step(Math.min(0.1, (t - last) / 1000)); last = t;
+  draw();
 }
+if (LITE) canvas.addEventListener('webglcontextlost', () => location.reload()); // не хватило видеопамяти: начинаем заново
 requestAnimationFrame(frame);
-window.stage = { run(seconds) { for (let t = 0; t < seconds; t += 0.02) step(0.02); composer.render(); }, camera, controls, items, U, bloom, open, home, renderer, place, stop: () => { flight = null; stopOrbit(); controls.enabled = true; controls.autoRotate = false; } }; // для проверки из консоли
+window.stage = { run(seconds) { for (let t = 0; t < seconds; t += 0.02) step(0.02); draw(); }, camera, controls, items, U, bloom, open, home, renderer, place, stop: () => { flight = null; stopOrbit(); controls.enabled = true; controls.autoRotate = false; } }; // для проверки из консоли

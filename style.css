@@ -28,6 +28,7 @@ h1 { position: absolute; right: 0; font: 500 14px Manrope, sans-serif; color: va
 .tag svg { position: absolute; left: -200px; top: -500px; width: 400px; height: 500px; overflow: visible; }
 .tag polyline { fill: none; stroke: var(--glow); stroke-width: 1; opacity: .75; }
 .tag span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 12px/18px Unbounded, sans-serif; padding: 4px 2px; text-shadow: 0 0 8px #02060d, 0 0 3px #02060d, 0 0 16px #02060d; }
+.lite .tag span { text-shadow: 0 0 4px #02060d; }
 .tag.on span, .tag.on i { pointer-events: auto; }
 .tag.here i { background: var(--hot); box-shadow: 0 0 0 6px rgba(255, 122, 60, .3), 0 0 26px 8px rgba(255, 122, 60, .5); }
 .tag:hover { z-index: 99 !important; }

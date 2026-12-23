@@ -1,7 +1,7 @@
 // Общие инструменты 3D-моделей: холсты фасадов, повторяемая «случайность».
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
-export const PX = Math.min(screen.width, screen.height) < 700 ? 12 : 24; // точек текстуры на метр; телефону хватает половины, памяти у него мало
+export const PX = window.LITE ? 8 : Math.min(screen.width, screen.height) < 700 ? 12 : 24; // точек текстуры на метр; телефону хватает половины, памяти у него мало
 
 const LOGO = new Path2D(document.querySelector('#logo path').getAttribute('d'));
 
