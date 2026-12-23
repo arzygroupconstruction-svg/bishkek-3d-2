@@ -68,7 +68,7 @@ export function createAir(root, still) {
       const ax = (edge[0] + 1) / 2 * innerWidth, ay = (1 - edge[1]) / 2 * innerHeight, gap = (small ? 14 : 48) * normalSize, room = (f.side > 0 ? innerWidth - ax : ax) - gap - (small ? 10 : 36);
       const size = clamp(room / f.wide, normalSize * 0.55, normalSize), wide = f.wide * size, tall = (f.h + 30) * size;
       const x = f.side > 0 ? Math.min(ax + gap, innerWidth - wide - (small ? 10 : 36)) : Math.max(ax - gap - wide, small ? 10 : 36);
-      const y = last[f.side] = clamp(Math.max(ay - tall * 0.5, (last[f.side] ?? -1e4) + tall + 26 * size), 76, innerHeight - tall - 120);
+      const y = last[f.side] = clamp(Math.max(ay - tall * 0.5, (last[f.side] ?? -1e4) + tall + 26 * size), 100, innerHeight - tall - 120);
       f.box.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(3)}) perspective(700px) rotateY(${-14 * f.side}deg)`;
       const under = y + tall + 5 * size, from = f.side > 0 ? x : x + wide, to = f.side > 0 ? x + wide : x;
       f.line.setAttribute('points', `${ax.toFixed(1)},${ay.toFixed(1)} ${from.toFixed(1)},${under.toFixed(1)} ${to.toFixed(1)},${under.toFixed(1)}`);

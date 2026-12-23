@@ -13,10 +13,10 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%), linear-gradient(90deg, rgba(2, 6, 13, .88) 18%, transparent 46%); }
 .above::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 76%, rgba(2, 6, 13, .92) 95%), radial-gradient(70% 60% at 0 88%, rgba(2, 6, 13, .92) 30%, transparent); }
 header, #tags, #facts, #facts + svg, #card, #index, #credit { z-index: 1; }
-header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; right: 36px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; right: 36px; display: grid; justify-items: center; align-items: center; pointer-events: none; }
 #logo-home { pointer-events: auto; }
-#logo { display: block; width: 116px; fill: var(--ink); }
-h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
+#logo { display: block; width: 164px; fill: var(--ink); }
+h1 { position: absolute; right: 0; font: 500 14px Manrope, sans-serif; color: var(--soft); }
 
 /* выноски */
 #tags, #tags * { touch-action: none; }
@@ -79,7 +79,8 @@ h1 { font: 500 14px Manrope, sans-serif; color: var(--soft); }
 @media (pointer: coarse) { .tag span::after { content: ''; position: absolute; inset: -12px -10px; } #index button { padding-top: 20px; padding-bottom: 16px; } }
 @media (max-width: 760px) {
   header { left: 20px; right: 20px; top: max(18px, env(safe-area-inset-top)); }
-  #logo { width: 92px; }
+  #logo { width: 126px; }
+  h1 { position: static; margin-top: 6px; font-size: 12px; }
   .open::after { background: linear-gradient(rgba(2, 6, 13, .8), transparent 15%, transparent 54%, rgba(2, 6, 13, .9) 76%); }
   #card { left: 20px; right: 20px; bottom: 104px; max-width: none; }
   #address { font-size: 15px; }

@@ -50,7 +50,7 @@ function fly(to, seconds) {
   const from = now(), way = Math.hypot(to.x - from.x, to.z - from.z);
   to = { ...to, turn: from.turn + ((to.turn - from.turn + 540) % 360 + 360) % 360 - 180 };
   // дальний перелёт идёт дугой: камера поднимается и видно, куда летим
-  stopOrbit(); for (const key in push) push[key] = 0; flight = { from, to, t: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
+  stopOrbit(); for (const key in push) push[key] = 0; flight = { from, to, t: 0, zoom: 0, zoomed: 0, seconds: still ? 0.01 : seconds, arc: Math.max(0, way * 0.75 - Math.max(from.far, to.far) * 0.5) };
   controls.enabled = false;
 }
 
@@ -77,13 +77,20 @@ function drag(dx, dy) {
 }
 // человек взялся за карту: перелёт и облёт уступают
 function grab() { if (flight && current && !above) focusTo = 1; flight = null; if (orbit) stopOrbit(); controls.enabled = true; controls.autoRotate = false; }
+// масштаб у дома не останавливает вращение: перелёт и облёт продолжаются на новом расстоянии
+function zoom(by) {
+  if (!current || above) grab();
+  const auto = flight || orbit; if (!auto) { push.zoom += by; return; }
+  const { far } = view(current); auto.zoom = clamp(auto.zoom + by, Math.log(120 / far), Math.log(19000 / far));
+}
+function zoomed(auto, p, dt) { auto.zoomed += (auto.zoom - auto.zoomed) * (1 - Math.exp(-dt * 13)); return { ...p, far: clamp(p.far * Math.exp(auto.zoomed), 120, 19000) }; }
 const fingers = new Map(); let grip = null, moved = false;
 function gripNow() { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, long: Math.hypot(b[0] - a[0], b[1] - a[1]), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
 function touchDown(e) {
   if (e.pointerType !== 'touch') return;
   if (!fingers.size) moved = false;
   fingers.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]);
-  if (fingers.size === 2) { moved = true; grab(); grip = { ...gripNow(), start: gripNow(), ids: [...fingers.values()].map((f) => f.slice(0, 2)), mode: null, twist: false }; }
+  if (fingers.size === 2) { moved = true; if (!current || above) grab(); grip = { ...gripNow(), start: gripNow(), ids: [...fingers.values()].map((f) => f.slice(0, 2)), mode: null, twist: false }; }
 }
 function touchMove(e) {
   const f = fingers.get(e.pointerId); if (!f) return;
@@ -103,11 +110,11 @@ function touchMove(e) {
     if (Math.min(Math.hypot(...a), Math.hypot(...b)) < 5 && Math.hypot(...a) + Math.hypot(...b) < 40) return;
     grip.mode = a[1] * b[1] > 0 && Math.abs(a[1]) > Math.abs(a[0]) && Math.abs(b[1]) > Math.abs(b[0]) && Math.abs(g.long - grip.start.long) < 30 ? 'tilt' : 'pinch';
   }
-  if (grip.mode === 'tilt') push.tilt -= (g.y - grip.y) * 0.22;
+  if (grip.mode === 'tilt') { if (flight || orbit || controls.autoRotate) grab(); push.tilt -= (g.y - grip.y) * 0.22; }
   else {
-    const zoom = Math.log(grip.long / Math.max(20, g.long)); push.zoom += zoom;
-    if (!current || above) { drag(g.x - grip.x, g.y - grip.y); const k = Math.exp(zoom) - 1; drag((g.x - innerWidth / 2) * k, (g.y - innerHeight / 2) * k); } // приближаем то, что между пальцами
-    grip.twist ||= Math.abs(turn(grip.start.angle)) > 8; if (grip.twist) push.turn += turn(grip.angle);
+    const by = Math.log(grip.long / Math.max(20, g.long)); zoom(by);
+    if (!current || above) { drag(g.x - grip.x, g.y - grip.y); const k = Math.exp(by) - 1; drag((g.x - innerWidth / 2) * k, (g.y - innerHeight / 2) * k); } // приближаем то, что между пальцами
+    grip.twist ||= Math.abs(turn(grip.start.angle)) > 8; if (grip.twist) { if (flight || orbit || controls.autoRotate) grab(); push.turn += turn(grip.angle); }
   }
   Object.assign(grip, g);
 }
@@ -205,7 +212,7 @@ function open(i) {
   history.replaceState(null, '', `#${item.o.model}`);
 }
 // у дома мышь вращает вокруг него, над городом двигает карту
-function handle(near) { controls.mouseButtons.LEFT = near ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; controls.mouseButtons.RIGHT = near ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.zoomToCursor = !near; }
+function handle(near) { controls.mouseButtons.LEFT = near ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; controls.mouseButtons.RIGHT = near ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.zoomToCursor = controls.enableZoom = !near; }
 function home() {
   if (!current) { fly(HOME, 2.5); return; }
   setAbove(false);
@@ -218,7 +225,7 @@ $('orbit').onclick = () => {
   if (orbit) { stopOrbit(); return; }
   setAbove(false);
   flight = null; controls.enabled = true; controls.autoRotate = false; focusTo = 1;
-  orbit = { from: now(), to: view(current), t: 0 }; $('orbit').textContent = 'Стоп'; $('orbit').setAttribute('aria-pressed', true);
+  orbit = { from: now(), to: view(current), t: 0, zoom: 0, zoomed: 0 }; $('orbit').textContent = 'Стоп'; $('orbit').setAttribute('aria-pressed', true);
 };
 $('home').onclick = home; $('logo-home').onclick = home;
 addEventListener('keydown', (e) => {
@@ -231,11 +238,14 @@ controls.touches = {}; // пальцы ведём сами, controls остаё�
 [canvas, $('tags')].forEach((el) => el.addEventListener('pointerdown', touchDown));
 addEventListener('pointermove', touchMove); addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchUp);
 $('tags').addEventListener('click', (e) => { if (moved && e.detail && e.pointerType !== 'mouse') { e.stopPropagation(); moved = false; } }, true); // палец начал движение на подписи — это не нажатие
-$('zoom').children[0].onclick = () => { grab(); push.zoom -= 0.5; }; $('zoom').children[1].onclick = () => { grab(); push.zoom += 0.5; };
+$('zoom').children[0].onclick = () => zoom(-0.5); $('zoom').children[1].onclick = () => zoom(0.5);
 
 let down = null; const ray = new THREE.Raycaster(), hit = new THREE.Vector3();
-canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; controls.autoRotate = false; stopOrbit(); });
-canvas.addEventListener('wheel', () => { controls.autoRotate = false; stopOrbit(); }, { passive: true });
+canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; if (e.pointerType !== 'touch') { controls.autoRotate = false; stopOrbit(); } });
+canvas.addEventListener('wheel', (e) => {
+  if (controls.enableZoom) { controls.autoRotate = false; stopOrbit(); return; } // над городом колесо ведёт OrbitControls
+  e.preventDefault(); zoom(e.deltaY * [1, 16, 100][e.deltaMode] * (e.ctrlKey ? 10 : 1) * 0.000513); // та же скорость, что у OrbitControls
+}, { passive: false });
 canvas.addEventListener('pointerup', (e) => {
   if (!down || (e.pointerType === 'touch' ? moved : Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)) return;
   ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
@@ -275,11 +285,11 @@ function step(dt) {
   if (flight) {
     flight.t += dt / flight.seconds; const { from, to } = flight, k = smooth(flight.t), p = {};
     for (const key in to) p[key] = from[key] + (to[key] - from[key]) * k;
-    p.far = from.far * (to.far / from.far) ** k + flight.arc * Math.sin(Math.PI * k); place(p);
+    p.far = from.far * (to.far / from.far) ** k + flight.arc * Math.sin(Math.PI * k); place(zoomed(flight, p, dt));
     if (current && !above && flight.t > 0.55) focusTo = 1;
-    if (flight.t >= 1) { flight = null; controls.enabled = true; controls.autoRotate = !still && !above; controls.autoRotateSpeed = current ? 0.55 : 0.22; }
+    if (flight.t >= 1) { push.zoom = flight.zoom - flight.zoomed; flight = null; controls.enabled = true; controls.autoRotate = !still && !above; controls.autoRotateSpeed = current ? 0.55 : 0.22; }
   } else if (orbit) {
-    orbit.t += dt / LAP; place(orbitPose(orbit)); if (orbit.t >= 1) { stopOrbit(); controls.autoRotate = !still; }
+    orbit.t += dt / LAP; place(zoomed(orbit, orbitPose(orbit), dt)); if (orbit.t >= 1) { stopOrbit(); controls.autoRotate = !still; }
   } else {
     controls.target.x = clamp(controls.target.x, -9000, 9000); controls.target.z = clamp(controls.target.z, -8000, 9000); controls.target.y = clamp(controls.target.y, 0, 60);
     glide(dt); controls.update(dt); if (camera.position.y < 12) camera.position.y = 12;
