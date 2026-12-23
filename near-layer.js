@@ -18,7 +18,7 @@
   ];
 
   const COLORS = {
-    night: { text: '#e8ebf2', halo: '#0e131b', ring: '#f2c586' },
+    night: { text: '#e8ebf2', halo: '#061327', ring: '#6fd0ff' },
     day: { text: '#222831', halo: '#ffffff', ring: '#a8682f' },
   };
 

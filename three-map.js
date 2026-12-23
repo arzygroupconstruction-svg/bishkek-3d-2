@@ -45,19 +45,25 @@ export function easeShared(dt) {
 
 // Снег на всём, что смотрит вверх: крыши, газоны, навесы, кроны.
 // tint: детали с aTint = 1 красятся цветом экземпляра (кузов, куртка, крона);
-// swing: шаг ног; winterCrown: зимой крона теряет зелень.
-export function snowy(material, { tint = false, swing = false, winterCrown = false } = {}) {
-  material.customProgramCacheKey = () => `snowy-${tint}-${swing}-${winterCrown}`;
+// swing: шаг ног; winterCrown: зимой крона теряет зелень;
+// holo: ночью деталь превращается в синюю голограмму с бегущей снизу вверх волной света.
+export function snowy(material, { tint = false, swing = false, winterCrown = false, holo = false } = {}) {
+  material.customProgramCacheKey = () => `snowy-${tint}-${swing}-${winterCrown}-${holo}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        varying float vUp;
+        varying float vUp; varying float vRise;
         uniform float uTime; uniform float uSnow;
         ${tint ? 'attribute float aTint;' : ''}
         ${swing ? 'attribute float aSwing;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 upN = normal;
+        vec4 risen = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          risen = instanceMatrix * risen;
+        #endif
+        vRise = (modelMatrix * risen).y;
         #ifdef USE_INSTANCING
           mat3 im = mat3(instanceMatrix);
           upN = im * (upN / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));
@@ -71,10 +77,17 @@ export function snowy(material, { tint = false, swing = false, winterCrown = fal
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vUp;
-        uniform float uSnow; uniform float uNight;`)
+        varying float vUp; varying float vRise;
+        uniform float uSnow; uniform float uNight; uniform float uTime;`)
       .replace('#include <opaque_fragment>', `
-        vec3 snowColor = mix(vec3(0.90, 0.93, 0.97), vec3(0.135, 0.17, 0.25), uNight);
+        vec3 snowColor = mix(vec3(0.90, 0.93, 0.97), vec3(0.05, 0.16, 0.34), uNight);
+        ${holo ? `
+        float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+        vec3 beam = mix(vec3(0.004, 0.035, 0.13), vec3(0.02, 0.27, 0.80), smoothstep(0.0, 0.32, lum));
+        beam = mix(beam, vec3(0.50, 0.90, 1.0), smoothstep(0.28, 0.9, lum));
+        float wave = pow(fract(uTime * 0.11 - vRise / 95.0), 14.0);
+        beam += vec3(0.02, 0.20, 0.36) * (wave * step(1.0, vRise) + 0.55 * exp(-max(vRise, 0.0) / 9.0));
+        outgoingLight = mix(outgoingLight, beam, uNight * 0.88);` : ''}
         // ночью светящиеся линии и лампы снегом не гасим
         float bright = smoothstep(0.45, 0.75, max(outgoingLight.r, outgoingLight.g)) * uNight;
         outgoingLight = mix(outgoingLight, snowColor, uSnow * 0.9 * smoothstep(0.5, 0.9, vUp) * (1.0 - bright));
@@ -89,7 +102,7 @@ export function snowModel(root) {
     (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => {
       if (m.isMeshBasicMaterial && !m.transparent && !m.userData.snowy) {
         m.userData.snowy = true;
-        snowy(m);
+        snowy(m, { holo: true });
       }
     });
   });

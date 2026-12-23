@@ -1,14 +1,14 @@
 /* Интерфейс в духе «жидкого стекла» Apple: прозрачные слои, размытие, блик по краю. */
 :root {
-  --page: #0e131b;
+  --page: #061327;
   --text: #f4f6fb;
   --muted: rgba(235, 240, 255, .6);
-  --accent: #ffffff;
+  --accent: #7fd6ff;
 
-  --glass: rgba(28, 36, 52, .44);
-  --glass-shine: rgba(255, 255, 255, .09);
-  --rim-bright: rgba(255, 255, 255, .5);
-  --rim-soft: rgba(255, 255, 255, .1);
+  --glass: rgba(12, 48, 108, .5);
+  --glass-shine: rgba(120, 200, 255, .14);
+  --rim-bright: rgba(130, 215, 255, .75);
+  --rim-soft: rgba(90, 180, 255, .16);
   --shadow: 0 12px 40px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .2);
   --fill: rgba(255, 255, 255, .08);
   --fill-hover: rgba(255, 255, 255, .11);

@@ -203,8 +203,8 @@ const material = new THREE.ShaderMaterial({
     float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main() {
       vec3 day = vec3(1.0, 1.0, 1.005) * vTone;
-      vec3 night = vec3(0.36, 0.41, 0.51) * vTone * vTone;
-      vec3 snow = mix(vec3(0.95, 0.965, 0.985), vec3(0.42, 0.48, 0.58), uNight);
+      vec3 night = vec3(0.11, 0.30, 0.54) * vTone * vTone;
+      vec3 snow = mix(vec3(0.95, 0.965, 0.985), vec3(0.25, 0.46, 0.70), uNight);
       vec3 color = mix(mix(day, night, uNight), snow, uSnow * smoothstep(0.5, 0.9, vUp));
       vec2 cell = vec2(vWin.x, vWin.y / 3.3), w = fwidth(cell) + 0.0001;
       if (vWin.z > 0.5) {
@@ -214,9 +214,9 @@ const material = new THREE.ShaderMaterial({
         float sharp = smoothstep(r.x - w.x, r.x + w.x, f.x) * (1.0 - smoothstep(r.y - w.x, r.y + w.x, f.x))
                     * smoothstep(r.z - w.y, r.z + w.y, f.y) * (1.0 - smoothstep(r.w - w.y, r.w + w.y, f.y));
         float blur = smoothstep(0.35, 0.9, max(w.x, w.y)); // издалека вместо ряби — ровный тон
-        float rnd = hash(id + floor(vWin.z + 0.5) * 0.37), share = shop ? 0.75 : 0.42;
-        vec3 lamp = fract(rnd * 7.0) < 0.75 ? vec3(0.98, 0.76, 0.45) : vec3(0.86, 0.88, 0.95);
-        vec3 glass = mix(vec3(0.13, 0.16, 0.23), lamp * 0.92, mix(step(rnd, share), share * 0.75, blur));
+        float rnd = hash(id + floor(vWin.z + 0.5) * 0.37), share = shop ? 0.6 : 0.26;
+        vec3 lamp = fract(rnd * 7.0) < 0.75 ? vec3(0.55, 0.85, 1.0) : vec3(1.0, 0.72, 0.42);
+        vec3 glass = mix(vec3(0.03, 0.09, 0.19), lamp * 0.92, mix(step(rnd, share), share * 0.75, blur));
         color = mix(color, glass, mix(sharp, 0.36, blur) * uNight);
       }
       gl_FragColor = vec4(color, 1.0);

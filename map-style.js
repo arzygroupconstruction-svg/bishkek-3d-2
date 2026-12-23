@@ -74,14 +74,15 @@
   // roads: дворовые и жилые, районные, магистрали
   const THEMES = {
     night: {
-      bg: '#0e131b', relief: ['#0e131b', '#1c2637', '#26334a', '#33425a', '#687c9d', '#aebfdb'],
-      shadow: '#04070c', highlight: '#61769c', accent: '#141d2c', shade: 0.75,
-      park: '#132422', water: '#172a43', river: '#1f3858', runway: '#27303f',
-      institution: '#151c2a', medical: '#1d1a25', cemetery: '#131d1d',
-      roads: ['#283244', '#38445a', '#4f5c76'], casing: '#070a10', path: '#39465c', rail: '#414b5e',
-      buildings: ['#1c2432', '#242f40', '#3a475e'],
-      street: '#8592ab', number: '#6b7892', poi: '#8e9ab2', place: '#aab4c8', peak: '#8fa3c4',
-      sky: ['#070b14', '#27354f', '#131b28'], light: 0.25,
+      bg: '#061327', relief: ['#061327', '#0b2344', '#184272', '#4379b4', '#94c2ec', '#e4f3ff'],
+      shadow: '#020814', highlight: '#5f9fe0', accent: '#0b2447', shade: 0.8,
+      park: '#08283a', water: '#0a3566', river: '#1d69ad', runway: '#16335a',
+      institution: '#0a1f3d', medical: '#101f42', cemetery: '#08253a',
+      roads: ['#0c2442', '#113159', '#22304f'], casing: '#040d1c', path: '#235487', rail: '#2c5c92',
+      core: ['#2f74b8', '#74c3ff', '#ffa25c'], glow: ['#0b2a50', '#0f3f74', '#6e3b1d'],
+      buildings: ['#0d2748', '#14396a', '#1f5590'],
+      street: '#8fb9e6', number: '#5f8dc0', poi: '#86b2e2', place: '#c4e0ff', peak: '#a5cdf5',
+      sky: ['#030a18', '#17467f', '#0a1f3f'], light: 0.25,
     },
     day: {
       bg: '#e8eaed', relief: ['#e8eaed', '#dcdfe3', '#cbd0d6', '#d8dce1', '#eef0f3', '#ffffff'],
@@ -89,6 +90,7 @@
       park: '#cddccc', water: '#c3ced9', river: '#b3c1ce', runway: '#cdd1d7',
       institution: '#e1e2e8', medical: '#eee3e3', cemetery: '#d5ddd3',
       roads: ['#ffffff', '#ffffff', '#ffffff'], casing: '#b9bfc9', path: '#b4bac3', rail: '#a7adb7',
+      core: ['#ffffff', '#ffffff', '#ffffff'], glow: ['#e8eaed', '#e8eaed', '#e8eaed'],
       buildings: ['#fbfbfc', '#eef0f2', '#d6dae0'],
       street: '#5d6470', number: '#7d848f', poi: '#5f6877', place: '#353b44', peak: '#56606e',
       sky: ['#c9d3df', '#eef1f4', '#e8eaed'], light: 0.35,
@@ -97,17 +99,16 @@
   // зима: снег на земле и в парках, дороги расчищены и потому темнее земли, вода подо льдом
   const WINTER = {
     night: {
-      bg: '#27303f', relief: ['#27303f', '#2f3a4d', '#46546d', '#6b7c99', '#93a5c4', '#c3d1e8'],
-      park: '#2d394b', water: '#23344c', river: '#2a3c56', runway: '#1d2430',
-      institution: '#2a3344', medical: '#2f3242', cemetery: '#2c3748',
-      roads: ['#1d2431', '#1f2837', '#28334a'], casing: '#3b475b', path: '#45536a', rail: '#151b25',
-      buildings: ['#39455a', '#414e64', '#526079'], sky: ['#0c1220', '#39475f', '#232d3d'],
+      bg: '#123056', relief: ['#123056', '#1a4173', '#3268a4', '#6fa5da', '#b5d9f7', '#eef8ff'],
+      park: '#16395f', water: '#0c3a6c', runway: '#0c2444',
+      institution: '#15355e', medical: '#1a3563', cemetery: '#17395f',
+      buildings: ['#1c4474', '#265689', '#356ea8'], sky: ['#06122a', '#2a5f9c', '#16365f'],
     },
     day: {
       bg: '#e3e9f0', relief: ['#e3e9f0', '#dde4ec', '#dfe6ee', '#e9eef4', '#f5f8fb', '#ffffff'],
       park: '#ebf0f5', water: '#c9d8e6', river: '#bfd0e0', runway: '#c2cad4',
       institution: '#dfe5ee', medical: '#e9e4ea', cemetery: '#dde5ec',
-      roads: ['#ccd3dc', '#c3cbd5', '#b9c2cd'], casing: '#f6f9fc', path: '#c0c9d4', rail: '#98a2b0',
+      roads: ['#ccd3dc', '#c3cbd5', '#b9c2cd'], core: ['#ccd3dc', '#c3cbd5', '#b9c2cd'], glow: ['#e3e9f0', '#e3e9f0', '#e3e9f0'], casing: '#f6f9fc', path: '#c0c9d4', rail: '#98a2b0',
       buildings: ['#f8fafc', '#f1f4f8', '#e0e6ed'], sky: ['#b7c4d3', '#e2e8ef', '#dfe6ee'],
     },
   };
@@ -202,6 +203,21 @@
         : { 'line-color': t.roads[r.tone], 'line-width': width(r.meters, r.far) },
       r.minzoom || kind === 'edge' ? { minzoom: Math.max(r.minzoom || 0, kind === 'edge' ? 12.5 : 0) } : {}));
 
+    // ночью дороги светятся: широкое мягкое зарево под улицей и тонкая яркая нить по её оси
+    const px = (far, mid, near) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, far, 14, mid, 18, near];
+    const GLOW = [null, [px(1.5, 8, 46), px(1, 5, 28)], [px(4, 16, 80), px(2.5, 10, 48)]];
+    const CORE = [px(0.25, 0.9, 1.6), px(0.6, 1.5, 2.4), px(1.2, 2.3, 3.6)];
+    const lit = (r) => [
+      GLOW[r.tone] && ['glow', { 'line-color': t.glow[r.tone], 'line-width': GLOW[r.tone][0], 'line-blur': GLOW[r.tone][1] }],
+      ['core', { 'line-color': t.core[r.tone], 'line-width': CORE[r.tone] }],
+    ].filter(Boolean);
+    const shine = (kind) => [
+      ...ROADS.filter((r) => r.id !== 'service').flatMap((r) => lit(r).filter(([k]) => k === kind).map(([, paint]) =>
+        line(`road-${r.id}-${kind}`, 'transportation', paint, Object.assign({ filter: ['all', isClass(r.classes), isLine] }, r.minzoom ? { minzoom: r.minzoom } : {})))),
+      ...PLAN.flatMap((r) => lit(r).filter(([k]) => k === kind).map(([, paint]) =>
+        planLine(`road-plan-${r.id}-${kind}`, r.kinds, paint, r.minzoom ? { minzoom: r.minzoom } : {}))),
+    ];
+
     return {
       version: 8,
       glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -251,12 +267,12 @@
         }, { filter: ['all', isClass(['path']), isLine], minzoom: 15 }),
 
         // сначала все обводки, потом все заливки: так перекрёстки сливаются
-        ...roads('edge'), roads('fill')[0],
+        ...shine('glow'), ...roads('edge'), roads('fill')[0],
         // старые грунтовки на месте будущих кварталов закрашиваем под цвет земли и зелени
         planLine('plan-hide-ground', ['hide-ground'], { 'line-color': t.bg, 'line-width': width(6, 0, 3) }, { minzoom: 14 }),
         planLine('plan-hide-green', ['hide-green'], { 'line-color': t.park, 'line-width': width(6, 0, 3) }, { minzoom: 14 }),
         planLine('plan-median', ['median'], { 'line-color': t.park, 'line-width': width(20, 0) }, { minzoom: 13 }),
-        ...plan('edge'), ...roads('fill').slice(1), ...plan('fill'),
+        ...plan('edge'), ...roads('fill').slice(1), ...plan('fill'), ...shine('core'),
         line('rail', 'transportation', { 'line-color': t.rail, 'line-width': width(3, 0.4) }, { filter: isClass(['rail']) }),
 
         { id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13, paint: {

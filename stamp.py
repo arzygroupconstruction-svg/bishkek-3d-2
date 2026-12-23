@@ -3,7 +3,7 @@
 import glob, hashlib, json, re
 files = sorted(f for f in glob.glob('*.js') + ['style.css'] if not f.startswith('._'))
 v = hashlib.sha1(b''.join(open(f, 'rb').read() for f in files)).hexdigest()[:8]
-modules = [f for f in files if f == 'three-map.js' or f.startswith('model-') and f != 'model-layer.js']
+modules = [f for f in files if f in ('three-map.js', 'hologram.js') or f.startswith('model-') and f != 'model-layer.js']
 page = open('index.html').read()
 page = re.sub(r'(src|href)="([\w-]+\.(?:js|css))(?:\?v=\w+)?"', rf'\1="\2?v={v}"', page)
 page = re.sub(r'  <script type="importmap">.*?</script>\n', '', page, flags=re.S)

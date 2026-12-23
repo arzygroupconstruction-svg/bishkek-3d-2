@@ -60,11 +60,14 @@ const buildingMaterial = new THREE.ShaderMaterial({
       float seed = vWall.w, h = vWall.z;
       // белый макет, как силуэты «Барселоны» (silhouettes.js)
       vec3 day = vec3(1.0, 1.0, 1.005) * (0.95 + (vShade - 0.83) * 0.6);
-      vec3 night = vec3(0.34, 0.39, 0.49) * vShade;
-      vec3 snow = mix(vec3(0.965, 0.975, 0.99), vec3(0.42, 0.48, 0.58), uNight);
+      // ночью город — тёмно-синее стекло: кверху светлее, по рёбрам тонкие голубые линии
+      float up = smoothstep(0.0, 60.0, h);
+      vec3 night = mix(vec3(0.035, 0.10, 0.21), vec3(0.09, 0.25, 0.46), clamp(vY / max(h, 12.0), 0.0, 1.0)) * (0.55 + 0.5 * vShade);
+      vec3 roofNight = mix(vec3(0.075, 0.19, 0.36), vec3(0.12, 0.33, 0.58), up);
+      vec3 snow = mix(vec3(0.965, 0.975, 0.99), vec3(0.25, 0.46, 0.70), uNight);
       vec3 color;
       if (vWall.y < 0.01) {
-        vec3 roof = mix(day, night, uNight);
+        vec3 roof = mix(day, roofNight, uNight);
         color = mix(roof, snow, uSnow * 0.93);
       } else {
         color = mix(day, night, uNight) * mix(0.93, 1.0, smoothstep(0.0, 9.0, vY));
@@ -78,14 +81,18 @@ const buildingMaterial = new THREE.ShaderMaterial({
         float blur = smoothstep(0.35, 0.9, max(w.x, w.y)); // издалека вместо ряби — ровный тон
         float win = mix(sharp, 0.36, blur) * step(1.9, vWall.y);
         float rnd = hash(id + seed * 917.0 + floor(vWall.y * 3.0));
-        float share = shop ? 0.7 : h > 8.0 ? 0.4 : 0.3;
+        float share = shop ? 0.55 : h > 8.0 ? 0.24 : 0.2;
         float lit = mix(step(rnd, share * uNight), share * 0.75 * uNight, blur);
-        vec3 glass = mix(day * 0.86, vec3(0.13, 0.16, 0.23), uNight);
-        vec3 lamp = rnd * 7.0 - floor(rnd * 7.0) < 0.72 ? vec3(0.98, 0.76, 0.45) : vec3(0.86, 0.88, 0.95);
+        vec3 glass = mix(day * 0.86, vec3(0.03, 0.09, 0.19), uNight);
+        vec3 lamp = rnd * 7.0 - floor(rnd * 7.0) < 0.75 ? vec3(0.55, 0.85, 1.0) : vec3(1.0, 0.72, 0.42);
         color = mix(color, mix(glass, lamp * (shop ? 0.92 : 0.8), lit), win);
+        vec2 px = fwidth(vec2(vWall.x, vY)) * 1.3 + 0.0001;
+        float side = min(vWall.x, vWall.y - vWall.x);
+        float rib = max(1.0 - smoothstep(px.y, px.y * 2.0, h - vY), step(4.0, vWall.y) * (1.0 - smoothstep(px.x, px.x * 2.0, side)));
+        color = mix(color, vec3(0.30, 0.68, 1.0), rib * uNight * (0.45 + 0.35 * up) * (1.0 - 0.8 * blur));
         color = mix(color, snow, uSnow * smoothstep(h - 0.45, h - 0.3, vY)); // снежная шапка по краю крыши
       }
-      vec3 haze = mix(vec3(0.915, 0.925, 0.94), vec3(0.075, 0.10, 0.15), uNight);
+      vec3 haze = mix(vec3(0.915, 0.925, 0.94), vec3(0.035, 0.095, 0.19), uNight);
       color = mix(color, haze, 0.8 * smoothstep(1.6, 6.0, vFar / uFar));
       gl_FragColor = vec4(color, 1.0);
     }`,
@@ -782,7 +789,7 @@ const layer = {
     materials.glow.uniforms.uGrow.value = grow.t;
     const dim = 1 - 0.66 * night;
     materials.car.color.setScalar(dim + 0.04); materials.person.color.setScalar(dim + 0.1);
-    materials.tree.color.setRGB(dim * 0.95, dim, dim * (1 + 0.1 * night)); materials.lamp.color.setScalar(dim);
+    materials.tree.color.setRGB(dim * (0.95 - 0.6 * night), dim * (1 - 0.1 * night), dim * (1 + 1.6 * night)); materials.lamp.color.setScalar(dim);
     materials.beam.color.setScalar(night); materials.pool.color.setScalar(night * 0.75);
     tiles.forEach((t) => {
       t.details.visible = zoom >= 14.7 && t.rank < LIMITS.detailTiles && grow.t >= 1;

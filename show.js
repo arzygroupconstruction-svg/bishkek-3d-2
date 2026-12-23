@@ -104,7 +104,7 @@ const look = (v) => map.jumpTo({ center: v.center, zoom: v.zoom, pitch: v.pitch,
 // сначала магистрали, потом районные и дворовые улицы, затем дома
 const ROAD_STAGES = [['main', 0], ['plan-main', 0.3], ['mid', 0.9], ['plan-mid', 1.1], ['minor', 1.7], ['plan-minor', 1.9], ['service', 2.3]];
 function drawRoads(seconds) {
-  ROAD_STAGES.forEach(([id, from]) => ['edge', 'fill'].forEach((kind) => {
+  ROAD_STAGES.forEach(([id, from]) => ['glow', 'edge', 'fill', 'core'].forEach((kind) => {
     const layer = `road-${id}-${kind}`;
     if (map.getLayer(layer)) map.setPaintProperty(layer, 'line-opacity', clamp((seconds - from) / 0.8, 0, 1));
   }));
@@ -266,7 +266,7 @@ function startFilm(full) {
 
   const pill = (x, y, w, h) => {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2);
-    ctx.fillStyle = document.documentElement.dataset.theme === 'day' ? 'rgba(255,255,255,.82)' : 'rgba(28,36,52,.78)';
+    ctx.fillStyle = document.documentElement.dataset.theme === 'day' ? 'rgba(255,255,255,.82)' : 'rgba(14,46,100,.8)';
     ctx.fill();
   };
   const draw = () => {

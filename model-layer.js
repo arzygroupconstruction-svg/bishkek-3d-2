@@ -1,6 +1,7 @@
 // Ставит 3D-модели объектов на карту (three.js поверх MapLibre).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 import { sharedRenderer, snowModel } from './three-map.js';
+import { addHologram } from './hologram.js';
 import { buildMunchen } from './model-munchen.js';
 import { buildGrey } from './model-grey.js';
 import { buildMono } from './model-mono.js';
@@ -19,13 +20,17 @@ const BUILDERS = { munchen: buildMunchen, grey: buildGrey, mono: buildMono, opti
   medina: buildMedina, redtown: buildRedtown, downtown: buildDowntown, neon: buildNeon, california: buildCalifornia, alaarcha: buildAlaarcha };
 const theme = () => document.documentElement.dataset.theme;
 
-function footprint(o, margin) {
-  const [lng, lat] = o.coords;
-  const kx = 111320 * Math.cos(lat * Math.PI / 180);
+function siteCorners(o) {
   // site — участок в осях модели [x1, z1, x2, z2], если он не по центру дома
   const [x1, z1, x2, z2] = o.site || [-o.size[0] / 2, -o.size[1] / 2, o.size[0] / 2, o.size[1] / 2];
   // outline — участок сложной формы: углы [x, z] по часовой стрелке на плане, все углы прямые
-  const corners = o.outline || [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+  return o.outline || [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+}
+
+function footprint(o, margin) {
+  const [lng, lat] = o.coords;
+  const kx = 111320 * Math.cos(lat * Math.PI / 180);
+  const corners = siteCorners(o);
   const grown = corners.map(([x, z], i) => {
     const a = corners.at(i - 1), b = corners[(i + 1) % corners.length];
     // наружу от каждой из двух сторон угла
@@ -47,6 +52,7 @@ function layerFor(map, o) {
   scene.add(model.object);
   model.setTheme(theme());
   snowModel(model.body);
+  addHologram(model.object, siteCorners(o));
 
   // нажатие по дому: луч из точки экрана в модель
   const ray = new THREE.Raycaster();
