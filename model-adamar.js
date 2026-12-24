@@ -16,13 +16,13 @@ const COLORS = {
   },
 };
 
-// центр блока, этажей, до какого этажа кирпич, вывеска и рамы: [угол x, угол z, с этажа, по этаж] (по 99 — до верха)
+// центр блока, этажей, до какого этажа кирпич, вывеска и на каких сторонах, рамы: [угол x, угол z, с этажа, по этаж] (по 99 — до верха)
 const TOWERS = [
-  { x: -25.3, z: -44, floors: 15, red: 2, sign: 'ADAMAR', frames: [[-1, -1, 9, 99], [1, 1, 3, 7], [-1, 1, 3, 7]] },
-  { x: -25.3, z: 0.5, floors: 15, red: 7, sign: 'ARZY', frames: [[-1, -1, 9, 99], [-1, 1, 4, 7], [1, 1, 9, 99]] },
-  { x: -25.3, z: 45, floors: 21, red: 10, sign: 'ARZY', frames: [[-1, 1, 14, 99], [1, -1, 14, 99], [1, 1, 4, 12]] },
-  { x: 38.6, z: -24.6, floors: 15, red: 2, sign: 'ADAMAR', frames: [[1, -1, 9, 99], [1, 1, 3, 7], [-1, 1, 9, 13]] },
-  { x: 38.6, z: 36.8, floors: 15, red: 6, sign: 'ADAMAR', frames: [[1, 1, 9, 99], [-1, 1, 3, 6], [1, -1, 6, 8]] },
+  { x: -25.3, z: -44, floors: 15, red: 2, sign: 'ADAMAR', on: 'w', frames: [[-1, -1, 10, 99], [-1, 1, 4, 8], [1, 1, 9, 13], [1, -1, 3, 5]] }, // C
+  { x: -25.3, z: 0.5, floors: 15, red: 6, sign: 'ARZY', on: 'w', frames: [[-1, -1, 10, 99], [-1, 1, 3, 6], [1, 1, 9, 13]] }, // B
+  { x: -25.3, z: 45, floors: 15, red: 2, on: '', frames: [[-1, 1, 10, 99], [-1, -1, 4, 8], [1, 1, 3, 5]] }, // A
+  { x: 38.6, z: -24.6, floors: 15, red: 6, sign: 'ADAMAR', on: 'e', frames: [[1, -1, 10, 99], [1, 1, 3, 6], [-1, -1, 5, 8], [-1, 1, 9, 13]] }, // E
+  { x: 38.6, z: 36.8, floors: 21, red: 10, sign: 'ARZY', on: 'es', frames: [[1, 1, 14, 99], [-1, -1, 14, 99], [1, -1, 4, 12], [-1, 1, 3, 6]] }, // D
 ];
 const range = (from, to, step) => Array.from({ length: Math.floor((to - from) / step + 0.001) + 1 }, (_, i) => from + i * step);
 const level = (floor) => PODIUM + (floor - 2) * FLOOR; // верх этажа
@@ -58,7 +58,7 @@ export function buildAdamar() {
     const mesh = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 2.8), m)); mesh.position.set(x, y, z); mesh.rotation.y = turn;
   };
 
-  TOWERS.forEach(({ x, z, floors, red, sign, frames }) => {
+  TOWERS.forEach(({ x, z, floors, red, sign, on, frames }) => {
     const [x1, x2, z1, z2] = [x - W / 2, x + W / 2, z - D / 2, z + D / 2], roof = level(floors), top = roof + CROWN;
     walls(x1, x2, z1, z2, 0, roof, (w) => facade(w, floors, red));
     eachSide(small, [x1, x2, z1, z2], 0.45, BAY, (box, u, i, n) => {
@@ -87,8 +87,9 @@ export function buildAdamar() {
       small('copper', Math.min(ex, ex + sx * (out + 0.5)), Math.max(ex, ex + sx * (out + 0.5)), y1, y2, pz - 0.45, pz + 0.45);
       small('led', b1 + 0.1, b2 - 0.1, y1 - 1, y1 - 0.9, d1 + 0.1, d2 - 0.1);
     });
-    board(sign, x, top - 1.6, z2 + 0.62, 0); board(sign, x, top - 1.6, z1 - 0.62, Math.PI);
-    board(sign, x2 + 0.62, top - 1.6, z, Math.PI / 2); board(sign, x1 - 0.62, top - 1.6, z, -Math.PI / 2);
+    if (on.includes('s')) board(sign, x, top - 1.6, z2 + 0.62, 0);
+    if (on.includes('e')) board(sign, x2 + 0.62, top - 1.6, z, Math.PI / 2);
+    if (on.includes('w')) board(sign, x1 - 0.62, top - 1.6, z, -Math.PI / 2);
   });
 
   // одноэтажные переходы между блоками западного ряда

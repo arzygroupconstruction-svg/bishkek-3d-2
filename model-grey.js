@@ -2,7 +2,7 @@
 // Координаты в метрах: x вдоль ряда башен, y вверх, +z — фасад с узкими пилонами (юго-запад на карте),
 // -z — стеклянный фасад с вывесками (северо-восток, двор).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { seeded, sheet, createKit, addYard } from './model-kit.js';
+import { seeded, sheet, createKit, addYard, parkingRow } from './model-kit.js';
 
 const W = 15.5;        // ширина башни вдоль ряда
 const D = 21.5;        // глубина башни
@@ -27,11 +27,13 @@ const COLORS = {
     brick: '#55565b', speck: '#66676d', pier: '#494a50', metal: '#838b96', glass: ['#8397ab', '#96a9bb', '#74879b'],
     mullion: '#333943', slab: '#3b3d43', cornice: '#a18768', roof: '#47484e', deck: '#8f6749', green: '#6c8a58',
     sign: '#fbf0da', led: '#e9d9bd', sconce: '#e9c48a', panel: '#393b41',
+    road: '#74777d', stripe: '#ebe9dd', lawn: '#5f8748', paving: '#b9b3aa', play: '#c98f7a', unit: '#2f343c', car1: '#e8e8e6', car2: '#33373e', car3: '#8d2f2b', car4: '#3d5f86',
   },
   night: {
     brick: '#2a2b34', speck: '#353640', pier: '#22232c', metal: '#4c5261', glass: ['#fff1d0', '#ffe2a8', '#f6f7ff'],
     mullion: '#4a3d2c', slab: '#1b1c23', cornice: '#57462f', roof: '#1b1d24', deck: '#3d2b22', green: '#203024',
     sign: '#ffe0ad', led: '#ffdfa8', sconce: '#ffd190', panel: '#14151b',
+    road: '#1f2128', stripe: '#77756c', lawn: '#1e2c21', paving: '#2e2d32', play: '#5a3a33', unit: '#101218', car1: '#6d6f74', car2: '#15171c', car3: '#431a19', car4: '#1d2c40',
   },
 };
 
@@ -145,7 +147,7 @@ function shopFace(theme, width, top, seed) {
 
 export function buildGrey() {
   const kit = createKit(COLORS);
-  const { block, face, line, finish } = kit;
+  const { block, small, face, line, finish } = kit;
   // обод вокруг башни на высоте y
   const ring = (cx, y, out, thick, name) => {
     const x1 = cx - W / 2 - out, x2 = cx + W / 2 + out, z = D / 2 + out;
@@ -226,15 +228,25 @@ export function buildGrey() {
     line(cx, PODIUM + 0.5, D / 2 - 0.25, width, 0.09, 0.09);
   });
 
+  // участок по генплану: со стороны проезда тротуар и косая стоянка, со стороны двора газоны, входы, детская площадка и въезд в паркинг
+  small('paving', -37, 38, 0.05, 0.1, D / 2, 13.4); small('road', -37, 38, 0.05, 0.08, 13.4, 23); small('lawn', -34, 38, 0.05, 0.35, 23, 26);
+  parkingRow((name, a, b, y1, y2, c, d) => small(name, c, d, y1, y2, a, b), seeded(29), 13.6, -23, 34);
+  small('lawn', 37, 42, 0.05, 0.35, -10, 12); small('lawn', -41, -35.4, 0.05, 0.35, -18, 10);
+  [[-34, -19], [-14, 13], [18.4, 31]].forEach(([x1, x2]) => small('lawn', x1, x2, 0.07, 0.35, -18.6, -11.4));
+  [-16.5, 15.7].forEach((x) => { small('panel', x - 2.2, x + 2.2, 0.1, 3.6, -14.4, -10.9); small('cornice', x - 2.5, x + 2.5, 3.6, 3.9, -14.8, -10.7); });
+  small('play', -24, 17, 0.07, 0.16, -33, -27.2);
+  small('panel', 18, 34, 0.1, 1.1, -33.2, -32.8); small('panel', 18, 34, 0.1, 1.1, -27.4, -27); small('road', 18, 34, 0.07, 0.1, -32.8, -27.4); small('panel', 17.6, 24, 3, 3.4, -33.2, -27); // пандус
+  small('panel', 33.4, 36.8, 0.1, 3, -17.5, -14.5);
+
   // двор со стороны стеклянного фасада
   addYard({ themed: kit.themed, basic: kit.basic, add: kit.add }, {
     pavers: [[-36, 36, -33, -11.6, 0.06]],
-    benches: [[-30, -15, Math.PI / 2], [-14, -15, Math.PI / 2], [4, -15, Math.PI / 2], [22, -15, Math.PI / 2], [-22, -29, -Math.PI / 2], [-6, -29, -Math.PI / 2], [12, -29, -Math.PI / 2], [30, -29, -Math.PI / 2]],
-    lamps: [[-34, -14], [-18, -14], [-2, -14], [16, -14], [34, -14], [-34, -31], [-10, -31], [14, -31], [34, -31]],
-    pergolas: [[-10, -23, 3], [14, -23, 2.8]],
-    conifers: [[-38, -20], [38, -20], [-38, -30], [38, -30], [0, -35]],
-    shrubs: [[-26, -20], [-18, -26], [-2, -20], [2, -27], [8, -20], [20, -26], [28, -20], [-30, -26], [32, -26], [-14, -31], [24, -31]],
-    trees: [[-22, -34], [-6, -34], [10, -34], [26, -34], [-36, -25], [36, -25]],
+    benches: [-28, -8, 6, 24].map((x) => [x, -19.8, Math.PI / 2]),
+    lamps: [-34, -20, -4, 12, 32].map((x) => [x, -26]).concat([-34, -18, -2, 14, 30].map((x) => [x, 12.6])),
+    pergolas: [[-16, -30.1, 2.2], [6, -30.1, 2]],
+    conifers: [[-38, -14], [-38, 4], [40, -6], [40, 8]],
+    shrubs: [-31, -24, -10, -2, 9, 21, 28].map((x) => [x, -13]),
+    trees: [-33, -27, -21, -11, -5, 1, 7, 11, 21, 29].map((x) => [x, -17]).concat([-32, -26, -20, -14, -8, -2, 4, 10, 16, 22, 28, 34].map((x) => [x, 24.5])),
   });
 
   return finish();

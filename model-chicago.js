@@ -2,7 +2,7 @@
 // Оси модели повёрнуты вместе с домами на 10°: +z — к ул. Исакеева (юг), +x — восток.
 // Позиции взяты из геодезической сетки генплана.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { seeded, sheet, pane, sconce, createKit } from './model-kit.js';
+import { seeded, sheet, pane, sconce, createKit, parkingRow } from './model-kit.js';
 
 const BASE = 8.7;               // два торговых этажа
 const FLOOR = 3.3;
@@ -14,12 +14,14 @@ const COLORS = {
     white: '#eae7df', whiteInfill: '#d8d4c9', glass: ['#8fa6bb', '#a2b7c9', '#7e93a8'], frame: '#23242a', slab: '#d9d3c4',
     roof: '#474a51', vent: '#656971', ground: '#b9b5ac', road: '#8d8e93', stripe: '#eeeeea', green: '#6f8f55', tree: '#557a41',
     play: '#c4664a', pool: '#5f9ccc', sun: '#d8b04a', wood: '#a9744a', led: '#efe0bd', sign: '#ffffff', chrome: '#ffffff', shopSign: '#f6e3b4',
+    unit: '#2f343c', car1: '#e8e8e6', car2: '#33373e', car3: '#8d2f2b', car4: '#3d5f86',
   },
   night: {
     red: '#4a2620', redInfill: '#1c171a', dark: '#1e2027', darkInfill: '#121319', cream: '#8d8577', creamInfill: '#6f695f',
     white: '#9a9aa6', whiteInfill: '#7b7c89', glass: ['#fff1d0', '#ffe2a8', '#f6f7ff'], frame: '#211d1a', slab: '#8f8c88',
     roof: '#1d2028', vent: '#2c303a', ground: '#2b2c33', road: '#1f2128', stripe: '#6d6f78', green: '#1f2c22', tree: '#1c3124',
     play: '#4b2c28', pool: '#203c5c', sun: '#54462a', wood: '#46311f', led: '#ffd99a', sign: '#ffe9bd', chrome: '#6d7894', shopSign: '#ffe2a8',
+    unit: '#101218', car1: '#6d6f74', car2: '#15171c', car3: '#431a19', car4: '#1d2c40',
   },
 };
 
@@ -252,30 +254,42 @@ export function buildChicago() {
   const floor = add(new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), paving));
   floor.position.y = 0.15;
 
-  // восточный проезд с разметкой
-  small('road', 40, 49, 0.15, 0.22, -92, 100);
-  for (let z = -88; z < 88; z += 3) small('stripe', 40, 45, 0.22, 0.25, z, z + 0.15);
+  // восточный проезд: у домов газон, стоянка вдоль границы участка
+  const cars = seeded(47), lot = (name, a, b, y1, y2, c, d) => small(name, a, b, y1 + 0.13, y2 + 0.13, c, d);
+  small('green', 40.5, 45.5, 0.15, 0.45, -78, 42);
+  small('road', 40, 49, 0.15, 0.22, 42, 100);
+  for (let z = -89; z < 42; z += 3) {
+    const edge = 66.5 - (z + 86) * 0.134; // граница идёт наискосок
+    small('road', 46, edge, 0.15, 0.22, z, z + 3);
+    if (z < -3) parkingRow(lot, cars, edge - 4.9, z, z + 2.65);
+  }
+  // четыре подстанции у северной границы
+  [43.2, 50, 56.9, 63.8].forEach((x, i) => { small('red', x - 2.9, x + 2.9, 0.15, 3.2, -103.8 + i * 1.3, -98.2 + i * 1.3); small('roof', x - 3.1, x + 3.1, 3.2, 3.5, -104 + i * 1.3, -98 + i * 1.3); });
 
-  // двор: вытянутый зелёный остров с площадками
-  small('green', -14, 9, 0.15, 0.55, -24, 54);
+  // двор: зелёный остров с площадками, по бокам стоянка, у домов газоны
+  const yard = (x) => -5.75 + (x + 2.5) * 0.55, LEFT = yard(-14), RIGHT = yard(9), SLIM = 0.62;
+  small('green', LEFT, RIGHT, 0.15, 0.55, -24, 54);
+  small('green', -30.5, -25.6, 0.15, 0.45, -34, 54); small('green', 13.6, 18.4, 0.15, 0.45, -80, 42);
+  parkingRow(lot, cars, LEFT - 5.2, -22, 52); parkingRow(lot, cars, RIGHT + 0.4, -22, 52);
   const disc = (color, x, z, r, height = 0.75) => {
     const material = basic();
     themed.push((theme) => material.color.set(COLORS[theme][color]));
     add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, height, 24), material)).position.set(x, height / 2, z);
   };
   [['pool', -5, -15, 5], ['play', 1, -2, 6], ['sun', 1, -2, 2.4, 0.9], ['wood', -7, 10, 3], ['pool', 1, 20, 4.5], ['play', -8, 27, 2.6], ['wood', 2, 34, 3], ['pool', -5, 43, 5.5], ['sun', -6, 43, 2, 0.9]]
-    .forEach(([color, x, z, r, height]) => disc(color, x, z, r, height));
+    .forEach(([color, x, z, r, height]) => disc(color, yard(x), z, r * SLIM, height));
   // большие шахматы
-  for (let i = 0; i < 36; i++) small((i + Math.floor(i / 6)) % 2 ? 'darkInfill' : 'white', -4 + (i % 6), -3 + (i % 6), 0.55, 0.8, 8 + Math.floor(i / 6), 9 + Math.floor(i / 6));
+  for (let i = 0; i < 36; i++) small((i + Math.floor(i / 6)) % 2 ? 'darkInfill' : 'white', -6.6 + (i % 6) * 0.6, -6 + (i % 6) * 0.6, 0.55, 0.8, 12.6 + Math.floor(i / 6) * 0.6, 13.2 + Math.floor(i / 6) * 0.6);
 
   // деревья
   const spots = [];
-  for (let z = -24; z <= 56; z += 6.5) spots.push([-24.5, z], [13.5, z]);
+  for (let z = -24; z <= 56; z += 6.5) spots.push([-28, z], [16, z]);
   for (let z = -30; z <= 90; z += 8) spots.push([-55, z]);
   for (let x = -48; x <= 46; x += 8.5) spots.push([x, 107]);
-  for (let z = -90; z <= 90; z += 9) spots.push([53, z]);
+  for (let z = -76; z <= 40; z += 9) spots.push([43, z]);
+  for (let z = 0; z <= 90; z += 9) spots.push([51.5, z]);
   const rnd = seeded(91);
-  for (let i = 0; i < 46; i++) spots.push([-13 + rnd() * 21, -22 + rnd() * 74]);
+  for (let i = 0; i < 46; i++) spots.push([yard(-13 + rnd() * 21), -22 + rnd() * 74]);
   const foliage = basic();
   themed.push((theme) => foliage.color.set(COLORS[theme].tree));
   const trees = add(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), foliage, spots.length));
@@ -295,39 +309,18 @@ export function buildChicago() {
     return material;
   };
 
-  // плитка дорожек двора: два тона серого, как на рендере; цвет по теме задаёт материал
-  const tiles = document.createElement('canvas');
-  tiles.width = tiles.height = 128;
-  {
-    const t = tiles.getContext('2d');
-    const rr = seeded(5);
-    t.fillStyle = '#bdbdbd'; t.fillRect(0, 0, 128, 128);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
-      const shade = 150 + Math.floor(rr() * 70);
-      t.fillStyle = `rgb(${shade},${shade},${shade + 4})`;
-      t.fillRect(x * 32 + (y % 2) * 16 + 1, y * 16 + 1, 30, 14);
-    }
-  }
-  const paverMap = new THREE.CanvasTexture(tiles);
-  paverMap.wrapS = paverMap.wrapT = THREE.RepeatWrapping;
-  paverMap.repeat.set(14, 22);
-  paverMap.colorSpace = THREE.SRGBColorSpace;
-  const pavers = basic({ map: paverMap });
-  themed.push((theme) => pavers.color.setScalar(theme === 'night' ? 0.26 : 0.95));
-  const path = add(new THREE.Mesh(new THREE.PlaneGeometry(40, 86).rotateX(-Math.PI / 2), pavers));
-  path.position.set(-2.5, 0.17, 15);
+  // проезд вокруг острова
+  small('road', -25.6, 13.6, 0.15, 0.22, -28, 58);
 
   // низкая стенка острова и перила вдоль пандусов
-  small('slab', -14.4, -14, 0.15, 1.0, -24, 54);
-  small('slab', 9, 9.4, 0.15, 1.0, -24, 54);
-  small('slab', -14, 9, 0.15, 1.0, -24.4, -24);
-  small('slab', -14, 9, 0.15, 1.0, 54, 54.4);
-  small('frame', -14.45, -14.4, 1.0, 1.6, -24, 54);
-  small('frame', 9.4, 9.45, 1.0, 1.6, -24, 54);
+  small('slab', LEFT - 0.3, LEFT, 0.15, 1.0, -24, 54);
+  small('slab', RIGHT, RIGHT + 0.3, 0.15, 1.0, -24, 54);
+  small('slab', LEFT, RIGHT, 0.15, 1.0, -24.4, -24);
+  small('slab', LEFT, RIGHT, 0.15, 1.0, 54, 54.4);
 
   // скамьи под деревянными навесами вдоль обеих дорожек
   for (let z = -22; z <= 52; z += 6.5) {
-    [[-20.5, -1], [14.2, 1]].forEach(([x, side]) => {
+    [[-24.6, -1], [12.6, 1]].forEach(([x, side]) => {
       small('wood', x - 0.3, x + 0.3, 0.17, 0.55, z, z + 1.9);              // сиденье
       small('wood', x - 0.3 + side * 0.28, x + side * 0.4, 0.55, 1.0, z, z + 1.9); // спинка
       small('frame', x - 0.3, x - 0.22, 0.17, 2.3, z, z + 0.1);              // стойки навеса
@@ -341,8 +334,8 @@ export function buildChicago() {
   const lampGlow = basic({ transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
   themed.push((theme) => { lampHead.color.set(COLORS[theme].led); lampGlow.color.set(COLORS.night.led); lampGlow.visible = theme === 'night'; });
   const lamps = [];
-  for (let z = -26; z <= 56; z += 9) lamps.push([-17.5, z], [11.6, z]);
-  for (let z = -24; z <= 52; z += 8) lamps.push([-14.2, z], [9.2, z]);
+  for (let z = -26; z <= 56; z += 9) lamps.push([-23.4, z], [11.4, z]);
+  for (let z = -24; z <= 52; z += 8) lamps.push([LEFT + 0.3, z], [RIGHT - 0.3, z]);
   lamps.forEach(([x, z]) => {
     small('frame', x - 0.06, x + 0.06, 0.17, 3.6, z - 0.06, z + 0.06);
     const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lampHead));
@@ -358,7 +351,7 @@ export function buildChicago() {
     mesh.rotation.set(Math.PI / 2 - tilt, 0, 0);
     return mesh;
   };
-  [[-7, 10, 3], [4.5, 8.5, 2.8], [-6, 18.5, 2.4]].forEach(([x, z, r]) => {
+  [[-7, 10, 3], [4.5, 8.5, 2.8], [-6, 18.5, 2.4]].map(([x, z, r]) => [yard(x), z, r * SLIM]).forEach(([x, z, r]) => {
     arch(x, z, r, 3.0, 'play', 0.12);
     arch(x, z, r * 0.55, 3.0, 'play', 0.1);
     for (let k = 0; k < 8; k++) {
@@ -367,8 +360,8 @@ export function buildChicago() {
       small('wood', Math.min(x, x + Math.cos(a) * r) - 0.05, Math.max(x, x + Math.cos(a) * r) + 0.05, 2.95, 3.08, Math.min(z, z + Math.sin(a) * r) - 0.05, Math.max(z, z + Math.sin(a) * r) + 0.05);
     }
   });
-  [[1, -2, 4.6, 3.6], [1, -2, 3.2, 4.4], [1, -2, 1.7, 5.1], [-5, -15, 3.8, 3.2], [-5, -15, 2.4, 3.8]].forEach(([x, z, r, y]) => arch(x, z, r, y, 'sun', 0.07));
-  small('sun', 0.9, 1.1, 0.9, 5.4, -2.1, -1.9);                              // фонтан-«дерево» в центре площадки
+  [[1, -2, 4.6, 3.6], [1, -2, 3.2, 4.4], [1, -2, 1.7, 5.1], [-5, -15, 3.8, 3.2], [-5, -15, 2.4, 3.8]].forEach(([x, z, r, y]) => arch(yard(x), z, r * SLIM, y, 'sun', 0.07));
+  small('sun', yard(1) - 0.1, yard(1) + 0.1, 0.9, 5.4, -2.1, -1.9);                              // фонтан-«дерево» в центре площадки
 
   // деревья: стволы, высокие кроны, хвойные и кусты разных оттенков
   const trunkMaterial = solid('wood', 0.7);
@@ -388,7 +381,7 @@ export function buildChicago() {
     treeTrunks.setMatrixAt(i, dummy.matrix);
   });
   for (let i = 0; i < tallCount; i++) {
-    const x = -12 + rr2() * 19, z = -22 + rr2() * 74, h = 3.6 + rr2() * 3.2, w = 0.9 + rr2() * 0.7;
+    const x = yard(-12 + rr2() * 19), z = -22 + rr2() * 74, h = 3.6 + rr2() * 3.2, w = 0.9 + rr2() * 0.7;
     dummy.position.set(x, 0.55 + h / 2, z);
     dummy.scale.set(w, h, w);
     dummy.updateMatrix();
@@ -396,7 +389,7 @@ export function buildChicago() {
   }
   for (let i = 0; i < shrubCount; i++) {
     const onIsland = i < 60;
-    const x = onIsland ? -13 + rr2() * 21 : (rr2() < 0.5 ? -24 - rr2() * 2.2 : 15.5 + rr2() * 2.2);
+    const x = onIsland ? yard(-13 + rr2() * 21) : (rr2() < 0.5 ? -26.2 - rr2() * 3.6 : 14.2 + rr2() * 3.6);
     const z = onIsland ? -23 + rr2() * 76 : -24 + rr2() * 78;
     const r = 0.35 + rr2() * 0.55;
     dummy.position.set(x, 0.3 + r * 0.6, z);
