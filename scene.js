@@ -139,9 +139,10 @@ import { buildCalifornia } from './model-california.js';
 import { buildAlaarcha } from './model-alaarcha.js';
 import { buildAdamar } from './model-adamar.js';
 import { buildMoskovskaya, buildPanfilova } from './model-panfilova.js';
+import { buildToscana } from './model-toscana.js';
 const BUILD = { munchen: buildMunchen, grey: buildGrey, mono: buildMono, optimum: buildOptimum, onis: buildOnis, metropole: buildMetropole, chicago: buildChicago, medina: buildMedina,
   redtown: buildRedtown, neon: buildNeon, downtown: buildDowntown, california: buildCalifornia, alaarcha: buildAlaarcha,
-  adamar: buildAdamar, moskovskaya: buildMoskovskaya, panfilova: buildPanfilova };
+  adamar: buildAdamar, moskovskaya: buildMoskovskaya, panfilova: buildPanfilova, toscana: buildToscana };
 
 // луч над объектом: не тоньше пары точек экрана
 const beamShape = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
