@@ -72,6 +72,8 @@ header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; 
 
 /* палец толще мыши: у подписей больше место для нажатия */
 @media (pointer: coarse) { .tag span::after { content: ''; position: absolute; inset: -12px -10px; } #index button { padding-top: 20px; padding-bottom: 16px; } }
+/* планшет, ноутбук, экран: названия крупно и все сразу, в несколько рядов */
+@media (min-width: 761px) { #index { flex-wrap: wrap; background: linear-gradient(transparent, rgba(2, 6, 13, .8) 40%); } #card, #zoom { bottom: calc(var(--foot, 131px) + 28px); } #index button { padding: 12px 9px; font-size: 19px; } }
 @media (max-width: 760px) {
   header { left: 20px; right: 20px; top: max(18px, env(safe-area-inset-top)); }
   #logo { width: 126px; }

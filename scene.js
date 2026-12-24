@@ -39,6 +39,8 @@ function resize() {
   camera.aspect = innerWidth / innerHeight; camera.fov = phone() ? 52 : 38; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
+let foot = 60; // сколько места снизу занимают названия: рядов бывает разное число
+new ResizeObserver(([e]) => { if (phone()) { foot = 60; return; } foot = innerHeight - e.target.getBoundingClientRect().top; document.body.style.setProperty('--foot', `${foot}px`); }).observe($('index'));
 
 // ---------- камера: цель + расстояние + наклон + поворот ----------
 const HOME = { x: 200, y: 0, z: 700, far: 8900, tilt: 75.5, turn: 166 };
@@ -308,7 +310,7 @@ function tags() {
   };
   const shown = [];
   list.forEach(({ q, x, y, seen }, order) => {
-    seen &&= x > 0 && x < innerWidth && y > 40 && y < innerHeight - 60;
+    seen &&= x > 0 && x < innerWidth && y > 40 && y < innerHeight - foot;
     q.tag.classList.toggle('on', seen); q.tag.classList.toggle('here', q === current); q.tag.tabIndex = seen ? 0 : -1; if (!seen) { q.side = 0; return; }
     q.wide ||= q.word.offsetWidth;
     if (small) { shown.push({ q, x, y, order }); return; }
