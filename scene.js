@@ -40,6 +40,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 let foot = 60; // сколько места снизу занимают названия: рядов бывает разное число
+$('index').addEventListener('wheel', (e) => { $('index').scrollLeft += e.deltaY; }, { passive: true }); // обычная мышь листает названия колесом
 new ResizeObserver(([e]) => { if (phone()) { foot = 60; return; } foot = innerHeight - e.target.getBoundingClientRect().top; document.body.style.setProperty('--foot', `${foot}px`); }).observe($('index'));
 
 // ---------- камера: цель + расстояние + наклон + поворот ----------

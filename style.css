@@ -63,7 +63,8 @@ header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; 
 /* строка объектов внизу */
 #index { position: fixed; left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); padding: 0 24px; display: flex; overflow-x: auto; scrollbar-width: none; }
 #index::-webkit-scrollbar { display: none; }
-#index button { flex: 1 0 auto; padding: 16px 12px 10px; font-size: 13px; color: var(--soft); white-space: nowrap; border-top: 1px solid rgba(111, 200, 255, .22); transition: color .2s, border-color .2s; }
+#index button { position: relative; flex: 1 0 auto; padding: 16px 12px 10px; font-size: 13px; color: var(--soft); white-space: nowrap; border-top: 1px solid rgba(111, 200, 255, .22); transition: color .2s, border-color .2s; }
+#index button + button::before { content: ''; position: absolute; left: 0; top: 50%; height: 18px; margin-top: -8px; border-left: 1px solid rgba(111, 200, 255, .5); } /* черта между названиями */
 #index button:hover { color: var(--ink); border-color: var(--glow); }
 #index [aria-current=true] { color: var(--ink); border-color: var(--hot); box-shadow: 0 -1px 0 var(--hot); }
 #credit { position: fixed; right: 36px; bottom: 6px; font-size: 10px; color: #5d7a94; pointer-events: none; }
@@ -72,9 +73,9 @@ header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; 
 
 /* палец толще мыши: у подписей больше место для нажатия */
 @media (pointer: coarse) { .tag span::after { content: ''; position: absolute; inset: -12px -10px; } #index button { padding-top: 20px; padding-bottom: 16px; } }
-/* планшет, ноутбук, экран: названия крупно и все сразу, в несколько рядов */
-@media (min-width: 761px) { #index { flex-wrap: wrap; background: linear-gradient(transparent, rgba(2, 6, 13, .8) 40%); } #card, #zoom { bottom: calc(var(--foot, 131px) + 28px); } #index button { padding: 12px 9px; font-size: 19px; } }
-@media (min-width: 1000px) and (max-width: 1100px), (min-width: 1800px) { #index button { padding: 12px 7px; font-size: 18px; } } /* чтобы последнее название не оставалось одно на строке */
+/* планшет, ноутбук, экран: названия крупно, одной полосой: листается пальцем или колесом */
+@media (min-width: 761px) { #index { background: linear-gradient(transparent, rgba(2, 6, 13, .8) 40%); } #card, #zoom { bottom: calc(var(--foot, 131px) + 28px); } #index button { padding: 14px 20px; font-size: 19px; } }
+@media (min-width: 1800px) { #index button { padding: 14px 7px; font-size: 18px; } } /* на Full HD помещаются все */
 /* приложение на больших Full HD экранах: сама доска огромная, поэтому всё компактнее, чем на сайте */
 @media (min-width: 761px) {
   .lite #logo { width: 140px; }
