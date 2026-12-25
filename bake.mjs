@@ -53,7 +53,9 @@ cells.forEach(([X, Y], n) => {
     }); });
   const KIND = { motorway: 2, trunk: 2, primary: 2, secondary: 1, tertiary: 1, minor: 0 };
   each('transportation', (f) => { const c = KIND[f.properties.class]; if (c === undefined || f.type !== 2) return; geo(f).flatMap(clipLine).forEach((l) => { l = simplify(l.map(m), 1); if (l[0][1] < SOUTH) roads.push([c, l]); }); });
-  each('transportation_name', (f) => { const name = f.properties['name:ru'] || f.properties.name, own = /Садырбаев/.test(name), c = own ? 2 : KIND[f.properties.class]; if (c === undefined || !name || f.type !== 2) return;
+  each('transportation_name', (f) => { const name = (f.properties['name:ru'] || f.properties.name)?.replace(/^(Жукеев-Пудовкин көчөсү|Жукеева-Пудовкина улица)$/, 'улица Жукеева-Пудовкина').replace(/^(Ибраимов көчөсү|Ибраимова улица)$/, 'улица Ибраимова'),
+    // улицы, которые просили сделать оранжевыми; Ибраимова — бывшая Правды
+    own = /Садырбаев/.test(name) || /^улица (Медерова|Жукеева-Пудовкина|Ибраимова)$/.test(name) && /secondary|tertiary/.test(f.properties.class), c = own ? 2 : KIND[f.properties.class]; if (c === undefined || !name || f.type !== 2) return;
     geo(f).flatMap(clipLine).forEach((l) => { l = l.map(m); for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]]; if (own) bright.push([a, b]); const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const one = [L, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]), c]; if (L > 60 && c) (names[name] ||= []).push(one); if (L > 25) (local[name] ||= []).push(one); } }); });
   const fill = (f, one) => geo(f).forEach((r) => { r = clipRing(open(r)); if (r && area(r) > 0) one(r.map(m)); });
   const plant = (f) => fill(f, (r) => { const xs = r.map((p) => p[0]), zs = r.map((p) => p[1]), [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; for (let i = Math.round((b - a) * (d - c) / 260); i-- > 0;) { const x = a + rnd() * (b - a), z = c + rnd() * (d - c); if (z < SOUTH && inside(x, z, r) && !gone.some((g) => inside(x, z, g))) trees.push(round(x), round(z)); } });

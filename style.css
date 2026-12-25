@@ -23,16 +23,16 @@ header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; 
 /* свой слой у каждой выноски: иначе при движении карты браузер оставляет оранжевые следы от квадратиков */
 .tag { position: absolute; left: 0; top: 0; will-change: transform; opacity: 0; transition: opacity .4s; }
 .tag.on { opacity: 1; }
-.tag i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border: 1.5px solid var(--hot); background: #02060d; }
+.tag i { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--hot); }
+.tag i::after { content: ''; position: absolute; inset: -12px; } /* точка маленькая, а нажимать удобно */
 .tag svg { position: absolute; left: -200px; top: -500px; width: 400px; height: 500px; overflow: visible; }
 .tag polyline { fill: none; stroke: var(--glow); stroke-width: 1; opacity: .75; }
 .tag span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 12px/18px Unbounded, sans-serif; padding: 4px 2px; text-shadow: 0 0 8px #02060d, 0 0 3px #02060d, 0 0 16px #02060d; }
 .lite .tag span { text-shadow: 0 0 4px #02060d; }
 .tag.on span, .tag.on i { pointer-events: auto; }
-.tag.here i { background: var(--hot); box-shadow: 0 0 0 6px rgba(255, 122, 60, .3), 0 0 26px 8px rgba(255, 122, 60, .5); }
+.tag.here i { box-shadow: 0 0 0 4px rgba(255, 122, 60, .3), 0 0 16px 5px rgba(255, 122, 60, .5); }
 .tag:hover { z-index: 99 !important; }
 .tag:hover polyline { stroke: var(--hot); opacity: 1; }
-.tag:hover i { background: var(--hot); }
 
 /* выбранный объект */
 #card { position: fixed; left: 36px; bottom: 128px; max-width: min(46vw, 760px); pointer-events: none; opacity: 0; visibility: hidden; }
@@ -69,7 +69,21 @@ header { position: fixed; top: max(28px, env(safe-area-inset-top)); left: 36px; 
 #index [aria-current=true] { color: var(--ink); border-color: var(--hot); box-shadow: 0 -1px 0 var(--hot); }
 #credit { position: fixed; right: 36px; bottom: 6px; font-size: 10px; color: #5d7a94; pointer-events: none; }
 #load { position: fixed; inset: 0; display: grid; place-items: center; font: 300 18px Unbounded, sans-serif; color: var(--soft); pointer-events: none; }
-.ready #load { display: none; }
+/* заставка: контур логотипа чертится, луч заливает его светом, снизу бежит огонёк. Двигаем через transform: он не замирает, пока собирается город */
+.ready #load { opacity: 0; visibility: hidden; transition: opacity .7s var(--rest), visibility 0s calc(var(--rest) + .7s); }
+.sign { position: relative; width: min(58vw, 440px); aspect-ratio: 614.4 / 224.03; }
+.sign svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sign .line { fill: rgba(111, 200, 255, .05); stroke: var(--glow); stroke-width: 1.4; opacity: .55; overflow: visible; stroke-dasharray: 1; animation: outline 1.1s ease-out backwards; }
+.sign .fill { position: absolute; inset: 0; overflow: hidden; fill: var(--ink); animation: slide 1.5s .3s cubic-bezier(.5, 0, .2, 1) backwards; }
+.sign .fill svg { animation: back 1.5s .3s cubic-bezier(.5, 0, .2, 1) backwards; }
+.sign i { position: absolute; inset: -16% 0; animation: slide 1.5s .3s cubic-bezier(.5, 0, .2, 1) backwards, slide 1.7s 1.8s ease-in-out infinite alternate-reverse; }
+.sign i::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 90px; border-right: 2px solid #bfe8ff; background: linear-gradient(270deg, rgba(111, 200, 255, .3), transparent); }
+.sign b { position: absolute; left: 0; right: 0; bottom: -44px; height: 2px; overflow: hidden; background: rgba(111, 200, 255, .18); }
+.sign b::after { content: ''; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--hot)); animation: run 1.2s linear infinite; }
+@keyframes outline { from { stroke-dashoffset: 1; } }
+@keyframes slide { from { transform: translateX(-100%); } }
+@keyframes back { from { transform: translateX(100%); } }
+@keyframes run { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
 /* палец толще мыши: у подписей больше место для нажатия */
 @media (pointer: coarse) { .tag span::after { content: ''; position: absolute; inset: -12px -10px; } #index button { padding-top: 20px; padding-bottom: 16px; } }

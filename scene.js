@@ -327,6 +327,7 @@ function tags() {
 let intro = true, last = performance.now();
 place({ ...HOME, far: 15500, tilt: 22, turn: 120 });
 const wanted = items.findIndex((q) => `#${q.o.model}` === location.hash);
+$('load').style.setProperty('--rest', `${Math.max(0.2, 2.1 - performance.now() / 1000)}s`); // если город собрался быстро, логотип всё равно успевает дорисоваться
 document.body.classList.add('ready');
 if (still) U.uGrow.value = 1;
 if (wanted >= 0) open(wanted); else fly(HOME, 6.5);
