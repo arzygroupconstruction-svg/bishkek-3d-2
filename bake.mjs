@@ -67,9 +67,14 @@ cells.forEach(([X, Y], n) => {
 });
 // Садырбаева (RED TOWN, CALIFORNIA, Ала-Арча) рисуем как главную: в слое дорог нет названий, поэтому ищем её отрезки по линии с подписью
 const isBright = ([x1, z1], [x2, z2]) => { const x = (x1 + x2) / 2, z = (z1 + z2) / 2; return bright.some(([a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, along = ((x - a[0]) * dx + (z - a[1]) * dz) / L; return along > -5 && along < L + 5 && Math.abs((x - a[0]) * dz - (z - a[1]) * dx) / L < 5 && Math.abs((x2 - x1) * dz - (z2 - z1) * dx) < 0.35 * L * Math.hypot(x2 - x1, z2 - z1); }); };
+// участки, отмеченные красным на снимке (метры сцены): Иманалиева – Семетея, верх Абдрахманова вдоль реки, верх Айтматова
+const MARKED = [[[483, 5736], [573, 6027], [16, 6027], [-528, 6094], [-1210, 6259], [-1482, 6272], [-1736, 6304], [-2296, 6204], [-2973, 6119]],
+  [[-1400, 6255], [-1178, 5752], [-964, 5167], [-750, 4582], [-596, 4336], [-224, 4261], [-18, 4142], [64, 3781], [100, 3533]],
+  [[-1780, 6267], [-1818, 5831], [-1769, 5108], [-1729, 4384], [-1699, 3411]]];
+const byLine = (p) => MARKED.some((l) => l.some((b, i) => { if (!i) return false; const a = l[i - 1], d = [b[0] - a[0], b[1] - a[1]], t = Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); return Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1]) < 70; }));
 roads.splice(0, Infinity, ...roads.flatMap(([c, l]) => {
   if (c > 1) return [[c, l]];
-  const runs = []; for (let i = 1; i < l.length; i++) { const k = isBright(l[i - 1], l[i]) ? 2 : c; runs.at(-1)?.[0] === k ? runs.at(-1)[1].push(l[i]) : runs.push([k, [l[i - 1], l[i]]]); }
+  const runs = []; for (let i = 1; i < l.length; i++) { const k = isBright(l[i - 1], l[i]) || c === 1 && byLine(l[i - 1]) && byLine(l[i]) ? 2 : c; runs.at(-1)?.[0] === k ? runs.at(-1)[1].push(l[i]) : runs.push([k, [l[i - 1], l[i]]]); }
   return runs;
 }));
 // квартал и дороги у GREY по плану застройки
