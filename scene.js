@@ -11,7 +11,7 @@ import { hologram, time } from './holo.js';
 import { geometry as barcelona, ORIGIN as barcelonaAt } from './silhouettes.js';
 
 const $ = (id) => document.getElementById(id);
-const { OBJECTS, LITE } = window, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const { OBJECTS, LITE, UHD } = window, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const phone = () => innerWidth <= 760;
 
@@ -32,9 +32,9 @@ sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
 const canvas = renderer.domElement, controls = new MapControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 120, maxDistance: 19000, minPolarAngle: 0.005, maxPolarAngle: 1.42, zoomToCursor: true, autoRotateSpeed: 0.22 });
 
-let sharp = 1; // в облегчённом режиме рисуем в 1280 точек по ширине, а если экран не успевает — ещё мельче
+let sharp = 1; // в облегчённом режиме рисуем в 1280 точек по ширине (на 4K-доске в 3840), а если экран не успевает — ещё мельче
 function resize() {
-  renderer.setPixelRatio(LITE ? sharp * Math.min(devicePixelRatio, 1280 / Math.max(innerWidth, innerHeight)) : Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setPixelRatio(LITE ? sharp * (UHD ? 3840 / Math.max(innerWidth, innerHeight) : Math.min(devicePixelRatio, 1280 / Math.max(innerWidth, innerHeight))) : Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false);
   if (!LITE) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
   camera.aspect = innerWidth / innerHeight; camera.fov = phone() ? 52 : 38; camera.updateProjectionMatrix();
 }
@@ -383,7 +383,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   if (LITE) {
     if (t - last < 28) return; // ровные 30 кадров лучше рваных 60
-    slow = clamp(slow + (t - last > 45 ? 1 : -1), 0, 45); if (slow === 45 && sharp > 0.5) { slow = 0; sharp *= 0.85; resize(); }
+    slow = clamp(slow + (t - last > 45 ? 1 : -1), 0, 45); if (slow >= (UHD ? 20 : 45) && sharp > (UHD ? 0.35 : 0.5)) { slow = 0; sharp *= UHD ? 0.7 : 0.85; resize(); }
   }
   step(Math.min(0.1, (t - last) / 1000)); last = t;
   draw();
